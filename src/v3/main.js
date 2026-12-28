@@ -49,7 +49,7 @@ const ekle = (g, m, x, y, z, o = {}) => { const e = new THREE.Mesh(g, m); e.posi
 const plane = (w, h, su, sv) => { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * su, (1 - u.getY(i)) * sv); return g; };
 
 // ---------- Isik ----------
-const hemi = new THREE.HemisphereLight(0, 0, 1), ay = new THREE.DirectionalLight(0xffffff, 1), dolgu = new THREE.DirectionalLight(0xffffff, 0); ay.castShadow = true; ay.shadow.mapSize.set(2560, 2560); Object.assign(ay.shadow.camera, { left: -14.5, right: 14.5, top: 14.5, bottom: -14.5, near: 1, far: 52 }); ay.shadow.bias = -.0005; ay.shadow.normalBias = .02; dolgu.position.set(10, 12, 14); scene.add(hemi, ay, ay.target, dolgu);
+const hemi = new THREE.HemisphereLight(0, 0, 1), ay = new THREE.DirectionalLight(0xffffff, 1), dolgu = new THREE.DirectionalLight(0xffffff, 0); ay.castShadow = true; ay.shadow.mapSize.set(1536, 1536); Object.assign(ay.shadow.camera, { left: -14.5, right: 14.5, top: 14.5, bottom: -14.5, near: 1, far: 52 }); ay.shadow.bias = -.0005; ay.shadow.normalBias = .02; dolgu.position.set(10, 12, 14); scene.add(hemi, ay, ay.target, dolgu);
 const L = [], isik = (x, y, z, c, i, d = 5, vol = .5) => { const l = new THREE.PointLight(c, i, d, 1.7); l.position.set(x, y, z); l.userData = { i, vol, k: 1 }; scene.add(l); L.push(l); return l; }, hale = (x, y, z, c, i, vol) => L.push({ position: V(x, y, z), color: new THREE.Color(c), userData: { i, vol, k: 1 }, intensity: 0 });
 
 // ---------- Deniz (tahta havada oldugu icin denizde kare kopuk izi yok) ----------
@@ -179,7 +179,7 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
   for (const [x, z] of [[7.49, 1.34], [7.8, 1.04], [-.58, 8.19]]) kur('kazik', x, -.95, z, 0, .42);
   const tas = (x, y, z, k, mt = M.z_detay, rng = R) => { const zt = zg.scene.getObjectByName('Z_tas' + Math.floor(rng() * 4)); if (zt) { let g; zt.traverse(c => { if (c.isMesh) g = c.geometry; }); return koy(g, mt, new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rng() - .5) * .7, rng() * 6.28, (rng() - .5) * .7)), V(k * (1 + rng() * .3), k * (.75 + rng() * .35), k * (.85 + rng() * .3)))); } const g = new THREE.DodecahedronGeometry(k, 0); g.setIndex([...Array(g.attributes.position.count).keys()]); koy(g, M.tas, new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rng() * 3, rng() * 3, 0)), V(1, .7, 1))); };
   fx.canli = dunya({ scene, M, R, uT, uRain, uAmb, uSu, olcu: n => { const b = new THREE.Box3(); bul(n).traverse(c => { if (c.isMesh) { c.geometry.computeBoundingBox(); b.union(c.geometry.boundingBox); } }); const v = b.getSize(V(0, 0, 0)); return (v.x + v.z) / 2; }, kur, kr, parca, tek, kutu, ekle, plane, isik, hale, buhar, tex, set, yerel, kare, fx, tas, IC, S, hedefle: m => hedef = m ?? kova, koyTup: (c, r) => koy(new THREE.TubeGeometry(c, 30, r, 4), M.demir, new THREE.Matrix4()) });
-  { const f = deniz.onBeforeRender; deniz.onBeforeRender = (...q) => { if (kir <= 0 && (ciz.no & 1) !== 1) return; f.apply(deniz, q); }; }
+  { const f = deniz.onBeforeRender; deniz.onBeforeRender = (...q) => { if (document.getElementById('lobi') || (ciz.no & 3) !== 1) return; f.apply(deniz, q); }; }
   for (const [m, g] of kova) { const e = new THREE.Mesh(mergeGeometries(g), m); e.castShadow = m !== M.ampul && m !== M.bardakcam; e.receiveShadow = true; scene.add(e); }
   dokuYumusat(); hava('gece');
 });
@@ -393,8 +393,8 @@ addEventListener('keydown', e => {
 });
 
 const hiz = { o: 12, n: -300, k: 1 };
-const BUYUK = 1.5; film.dof.uniforms.amt.value = .24;
-function boyut() { const w = innerWidth, h = innerHeight; if (!w || !h) return; film.cik = Math.min(Math.max(1, devicePixelRatio), 1440 / h); film.scale = Math.min(film.cik * BUYUK, 1400 / h) * hiz.k; renderer.setSize(Math.round(w * film.cik), Math.round(h * film.cik), false); film.size(w, h); camera.aspect = w / h; const t = Math.tan(8 * PI / 180); kam.d = Math.max(14.0 / 2 / t, 20.6 / 2 / t / camera.aspect); camera.far = kam.d + 90; camera.updateProjectionMatrix(); deniz.getRenderTarget().setSize(film.ow / 2 | 0, film.oh / 2 | 0); kir = 4; } addEventListener('resize', boyut); boyut();
+const BUYUK = 1.0; film.dof.uniforms.amt.value = .24;
+function boyut() { const w = innerWidth, h = innerHeight; if (!w || !h) return; film.cik = Math.min(Math.max(1, devicePixelRatio), 1080 / h); film.scale = Math.min(film.cik * BUYUK, 960 / h) * hiz.k; renderer.setSize(Math.round(w * film.cik), Math.round(h * film.cik), false); film.size(w, h); camera.aspect = w / h; const t = Math.tan(8 * PI / 180); kam.d = Math.max(14.0 / 2 / t, 20.6 / 2 / t / camera.aspect); camera.far = kam.d + 90; camera.updateProjectionMatrix(); deniz.getRenderTarget().setSize(Math.max(160, film.ow / 3 | 0), Math.max(90, film.oh / 3 | 0)); kir = 4; } addEventListener('resize', boyut); boyut();
 
 const saat = new THREE.Timer(), hed = V(0, 0, 0), AZ = matchMedia('(prefers-reduced-motion: reduce)').matches, sm = { b: 6, t: 9 };
 function ciz(now) {
@@ -420,7 +420,7 @@ function ciz(now) {
   camera.position.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)).multiplyScalar(d).add(hed);
   camera.lookAt(hed); camera.updateMatrixWorld();
   if (Math.abs(kam.k - 1) < .0005) { if (camera.view?.enabled) camera.clearViewOffset(); } else { const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, w * (kam.cx - kam.k / 2), h * (kam.cy - kam.k / 2), w * kam.k, h * kam.k); }
-  ay.shadow.autoUpdate = false; ay.shadow.needsUpdate = kir > 0 || Math.floor(t * 5) !== ciz.g; ciz.g = Math.floor(t * 5); if (kir > 0) kir--;
+  ay.shadow.autoUpdate = false; ay.shadow.needsUpdate = kir > 0 || Math.floor(t * 2) !== ciz.g; ciz.g = Math.floor(t * 2); if (kir > 0) kir--;
   const u = film.fog.uniforms; u.bas.value = d + 7; { const y = THREE.MathUtils.smoothstep(1 - kam.k, .15, .6); const f = film.fin.uniforms; f.uzk.value = 1 - y; f.kes.value = 1 - .35 * y; film.dof.uniforms.amt.value = .24 * THREE.MathUtils.smoothstep(kam.k, .72, .96); if (cur) { u.dens.value = cur.dens * .55; film.hac.uniforms.sis.value = cur.sis * .7; } }
   L.forEach((l, i) => { l.intensity = l.userData.i * l.userData.k * (cur?.lamp ?? 1) * .42; if (i < NL) { u.L.value[i].set(l.position.x, l.position.y, l.position.z, l.userData.vol); u.LC.value[i].copy(l.color).multiplyScalar(l.intensity * 2.4); } });
   fx.canli?.(t);

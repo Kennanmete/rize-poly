@@ -99,10 +99,13 @@ export function lobiGoster({ baglanti, OY }) {
 
     const kurDugmesi = dugme('Oda kur', 'btn-ana', kur);
     const katilDugmesi = dugme('Koda katıl', 'btn-ikincil', katil);
+    const tekDugmesi = dugme('Tek başına oyna (Botlarla)', 'btn-ikincil', () => {
+      if (typeof location !== 'undefined') location.href = '?tek=1';
+    });
     const girisDugmeleri = [kurDugmesi, katilDugmesi, donDugmesi];
 
     const giris = el('div', 'lobi-bolum');
-    giris.append(ad.sar, kurDugmesi, kod.sar, katilDugmesi, donDugmesi);
+    giris.append(ad.sar, kurDugmesi, kod.sar, katilDugmesi, donDugmesi, tekDugmesi);
     linkKodu();
 
     const bekleme = el('div', 'lobi-bolum');
