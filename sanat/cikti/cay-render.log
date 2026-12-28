@@ -1,0 +1,33 @@
+00:04.578  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\bitki.py:195: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  W = bpy.data.worlds.new('g'); S.world = W; W.use_nodes = True; nt = W.node_tree; bg = nt.nodes['Background']; tc = nt.nodes.new('ShaderNodeTexCoord'); sx = nt.nodes.new('ShaderNodeSeparateXYZ'); mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = -.4; mr.inputs['To Min'].default_value = .12; mr.inputs['To Max'].default_value = 1.1; nt.links.new(tc.outputs['Generated'], sx.inputs[0]); nt.links.new(sx.outputs[2], mr.inputs[0]); nt.links.new(mr.outputs[0], bg.inputs['Strength']); bg.inputs[0].default_value = (1, 1, 1, 1)
+C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\bitki.py:199: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(tur); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); out = t.nodes.new('ShaderNodeOutputMaterial'); at = t.nodes.new('ShaderNodeAttribute')
+00:09.828  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay0_0_r.png'
+00:10.750  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay0_0_n.png'
+00:12.750  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay0_1_r.png'
+00:13.687  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay0_1_n.png'
+00:17.000  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay1_0_r.png'
+00:18.047  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay1_0_n.png'
+00:20.172  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay1_1_r.png'
+00:21.797  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay1_1_n.png'
+00:25.703  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay2_0_r.png'
+00:27.719  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay2_0_n.png'
+00:33.344  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay2_1_r.png'
+00:34.453  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay2_1_n.png'
+00:36.172  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay3_0_r.png'
+00:37.140  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay3_0_n.png'
+00:40.390  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay3_1_r.png'
+00:41.687  render           | Saved: 'C:\Users\kenan\Desktop\rizepoly\rize-deneme\sanat\cikti\cay3_1_n.png'
+Extensions: writing cache failed ([WinError 5] Erişim engellendi: 'C:\\Users\\kenan\\AppData\\Roaming\\Blender Foundation').
+BITKI cay0 0 10904
+BITKI cay0 1 10904
+BITKI cay1 0 10904
+BITKI cay1 1 10904
+BITKI cay2 0 10904
+BITKI cay2 1 10904
+BITKI cay3 0 10904
+BITKI cay3 1 10904
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit
