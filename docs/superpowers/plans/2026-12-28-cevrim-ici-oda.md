@@ -32,7 +32,7 @@
 
 ---
 
-### Görev 1: Yedek, ortak veri, motorun durum alışverişi
+### Task 1: Yedek, ortak veri, motorun durum alışverişi
 
 **Files:**
 - Create: `yedek/oda-oncesi/` (`src/v3` ve `index.html` kopyası), `src/v3/kareler.js`, `test/motor.test.js`
@@ -69,7 +69,7 @@ test('zar verilen rastgelelikten gelir', () => {
 - [ ] **Step 4:** Uygula. `karistir` ve `zarAt` `rastgele` kullanır.
 - [ ] **Step 5:** `npm test` → PASS, `npm run build` hatasız, oyun `npm run dev` ile eskisi gibi açılır.
 
-### Görev 2: Sürücü: sıra, zar, yürüme, orman
+### Task 2: Sürücü: sıra, zar, yürüme, orman
 
 **Files:** Create: `src/v3/oyunSurucu.js`, `test/surucu.test.js`
 
@@ -111,7 +111,7 @@ test('sureDoldu zar kararında zarı atar', /* olaylar 'zar' içerir, guc 0 */);
 - [ ] **Step 3:** Uygula. Kare etkisi şimdilik yalnız sırayı bitirir.
 - [ ] **Step 4:** `npm test` → PASS.
 
-### Görev 3: Sürücü: kare etkileri ve kazanma
+### Task 3: Sürücü: kare etkileri ve kazanma
 
 **Files:** Modify: `src/v3/oyunSurucu.js`, `test/surucu.test.js`
 
@@ -141,7 +141,7 @@ test('rastgele komutlarla 500 oyun takılmadan biter', /* her adımda bekleyen y
 - [ ] **Step 3:** Uygula.
 - [ ] **Step 4:** `npm test` → PASS.
 
-### Görev 4: Ekran olay oynatıcısı (tek ekranda)
+### Task 4: Ekran olay oynatıcısı (tek ekranda)
 
 **Files:**
 - Create: `src/v3/baglanti.js`, `src/v3/oynatici.js`, `src/v3/karar.js`
@@ -166,7 +166,7 @@ Kurallar:
 - [ ] **Step 3:** `baglanti.js` ve `oyunAkisi.js`; botla ilgili ekran dalları silinir.
 - [ ] **Step 4: Tarayıcıda doğrula** (1300×890): zar ve güç hissi, yürüme, satın alma, yükseltme, kira, devralma, şans, orman, festival, uçuş, zafer, "Yeni Oyun". Konsolda hata yok; görünüm yedektekiyle aynı.
 
-### Görev 5: Oda mantığı
+### Task 5: Oda mantığı
 
 **Files:** Create: `server/oda.js`, `test/oda.test.js`
 
@@ -198,7 +198,7 @@ test('bozuk mesaj (null, bilinmeyen t, eksik alan) hata döndürür, fırlatmaz'
 - [ ] **Step 3:** Uygula (`crypto.randomUUID` ile anahtar).
 - [ ] **Step 4:** `npm test` → PASS.
 
-### Görev 6: WebSocket sunucusu
+### Task 6: WebSocket sunucusu
 
 **Files:**
 - Create: `server/sunucu.js`, `vite.config.js` (`server.proxy['/ws']` → `ws://localhost:5299`, `ws: true`), `test/sunucu.test.js`
@@ -217,7 +217,7 @@ test("dist dışına çıkan yol ('/..%2f..%2fpackage.json') 404 verir");
 - [ ] **Step 3:** Uygula (`node:http` + `ws`).
 - [ ] **Step 4:** `npm test` → PASS.
 
-### Görev 7: Giriş, bekleme ekranı, uzak bağlantı
+### Task 7: Giriş, bekleme ekranı, uzak bağlantı
 
 **Files:** Create: `src/v3/lobi.js`; Modify: `src/v3/baglanti.js`, `src/v3/oyunAkisi.js`, `index.html` (lobi stili, mevcut pencere stiliyle)
 
@@ -231,7 +231,7 @@ Kurallar: ad → "Oda kur" ya da kod → karakter → "Başlat" (yalnız kurucu)
 - [ ] **Step 1:** Uygula.
 - [ ] **Step 2: İki sekmeyle doğrula:** `npm run sunucu` ve `npm run dev`; oyun sonuna kadar oynanır, iki ekranda para, mülk, sıra aynı; diğer sekmede karar düğmesi çıkmaz; arkadaki sekme öne gelince güncel.
 
-### Görev 8: Kopup geri dönme
+### Task 8: Kopup geri dönme
 
 **Files:** Modify: `src/v3/baglanti.js`, `src/v3/lobi.js`
 
@@ -241,7 +241,7 @@ Kurallar: `{kod, anahtar}` `sessionStorage`'da (iki sekme iki ayrı oyuncu olabi
 - [ ] **Step 2: Doğrula:** yenile, sekmeyi kapat-aç, sunucuyu durdur-başlat (giriş ekranına düşer).
 - [ ] **Step 3:** `AGENTS.md`'ye oda modunu, komutları ve dosyaları yaz.
 
-### Görev 9: İnternete koyma
+### Task 9: İnternete koyma
 
 - [ ] **Step 1:** WebSocket destekleyen barındırma seçeneklerinin güncel ücret ve sınırlarını araştır (dosya boyutu ve uyuma davranışı dahil), kullanıcıya seçtir. Hesabı kullanıcı açar.
 - [ ] **Step 2:** `npm run build` yerelde; `dist/`, `server/`, `src/v3/{kareler,oyunMotoru,oyunSurucu}.js`, `package.json` yüklenir (`pixelfx` yalnız derlemede gerekir).
