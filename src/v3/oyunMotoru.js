@@ -133,16 +133,16 @@ export const SANS_KARTLARI = [
   },
 ];
 
-function karistir(dizi) {
+function karistir(dizi, rastgele) {
   const kopya = [...dizi];
   for (let i = kopya.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rastgele() * (i + 1));
     [kopya[i], kopya[j]] = [kopya[j], kopya[i]];
   }
   return kopya;
 }
 
-export function oyunMotoruOlustur({ OY, KARELER }) {
+export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
   const KARE_SAYISI = KARELER.length;
 
   // Renk grupları (yalnızca 'mulk' kareleri) ve 'gezi' kareleri indeksi
@@ -171,7 +171,8 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
   let sansDestesi = [];
   let kazanan = null;
 
-  function sifirla() {
+  // Oyuncu id = karakter numarası; katılmayan koltuk 'yok' ve iflas sayılır
+  function sifirla({ katilanlar = [0, 1, 2, 3], ilk = katilanlar[0] } = {}) {
     oyuncular = OY.map((o, id) => ({
       id,
       ad: o.ad,
@@ -181,9 +182,10 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
       ormanTur: 0,
       ucakHazir: false,
       iflas: false,
-      bot: id !== 0,
+      bot: false,
       ciftSayac: 0,
       mazeretKart: 0,
+      ...(katilanlar.includes(id) ? null : { yok: true, iflas: true, para: 0 }),
     }));
 
     mulkler = {};
@@ -194,9 +196,9 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
     }
 
     festival = { kare: null, carpan: 1 };
-    aktifOyuncu = 0;
+    aktifOyuncu = ilk;
     turSayisi = 1;
-    sansDestesi = karistir(SANS_KARTLARI);
+    sansDestesi = karistir(SANS_KARTLARI, rastgele);
     kazanan = null;
   }
 
@@ -411,8 +413,8 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
   // ---------- Hareket, Zar & Özel Köşeler ----------
 
   function zarAt() {
-    const d1 = 1 + Math.floor(Math.random() * 6);
-    const d2 = 1 + Math.floor(Math.random() * 6);
+    const d1 = 1 + Math.floor(rastgele() * 6);
+    const d2 = 1 + Math.floor(rastgele() * 6);
     return { d1, d2, toplam: d1 + d2, cift: d1 === d2 };
   }
 
@@ -704,7 +706,7 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
 
   function sansCek(oyuncuId) {
     if (sansDestesi.length === 0) {
-      sansDestesi = karistir(SANS_KARTLARI);
+      sansDestesi = karistir(SANS_KARTLARI, rastgele);
     }
     const kart = { ...sansDestesi.pop(), cekenId: oyuncuId };
     return kart;
@@ -1006,6 +1008,16 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
     return { aksiyon: 'pas' };
   }
 
+  // ---------- Durum Alışverişi (sunucu <-> ekran) ----------
+
+  function durumAl() {
+    return structuredClone({ oyuncular, mulkler, festival, aktifOyuncu, turSayisi, kazanan });
+  }
+
+  function durumYukle(durum) {
+    ({ oyuncular, mulkler, festival, aktifOyuncu, turSayisi, kazanan } = structuredClone(durum));
+  }
+
   // ---------- Dışa Aktarılan API ----------
 
   return {
@@ -1023,6 +1035,8 @@ export function oyunMotoruOlustur({ OY, KARELER }) {
     mulkGetir: kareId => mulkler[kareId] ?? null,
     kareGetir,
     sifirla,
+    durumAl,
+    durumYukle,
 
     // Ekonomi & Hesaplamalar
     fiyat,

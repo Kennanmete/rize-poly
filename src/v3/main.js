@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Sinema, NOISE, NL } from './sinema.js';
 import { dunya, renkle, KIYI } from './dunya.js';
 import { T, D, S, C, IC, KARELER, kare, yerel, piyonNokta, yapiNokta } from './tahtaVeri.js';
+import { OY } from './kareler.js';
 import { tahtaKur } from './tahtaCiz.js';
 import { binaSistemi, SEVIYE_AD } from './tahtaBina.js';
 import { koseKur } from './tahtaKose.js';
@@ -26,7 +27,6 @@ const MASA_POS = V(.72, 1.28, .72);
 const masa = new THREE.Group(); masa.position.copy(MASA_POS); scene.add(masa);
 let kareMat = [], secimVurgu = () => {}, varisYak = () => {}, adimYak = () => {}, varisGuncelle = () => {}, varisKapat = () => {}, bina = null, kose = null, akis = null;
 
-const OY = [{ ad: 'Fadime', s: 'teyze', c: '#d8473c' }, { ad: 'Temel', s: 'balikci', c: '#e0a72e' }, { ad: 'Dursun', s: 'kemence', c: '#4b9fd6' }, { ad: 'İdris', s: 'coban', c: '#62ad55' }];
 OY.forEach((o, i) => {
   const p = $('p' + i); p.style.setProperty('--c', o.c);
   p.innerHTML = `<i></i><div><b>${o.ad}</b><span><u></u>500 BİN<em>0 mülk</em></span></div>`;
