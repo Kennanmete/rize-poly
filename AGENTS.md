@@ -113,3 +113,8 @@ python sanat/atlas.py
 2. Akıcılığı ölç. Son değerler (RTX 4060): 1280×860'ta ~11 ms, 1920×1080'de ~14,5 ms. 60 kare için 16,7 ms'nin altında kalmalı.
 3. Titremeyi eski sürümle karşılaştır; parıldayan, titreşen ayrıntı göz yoruyor.
 4. Nesnelerin iç içe girmediğine, zarın ve ev tıklamasının çalıştığına, konsolda hata olmadığına bak.
+
+## Kaldığımız yer (2026-12-28)
+- Oda sistemi `oda` dalında tamam (npm test 103/103). Sırada: arkadaşla deneme (PC + `cloudflared tunnel --url http://localhost:5299`), sonra sabit linkli barındırma.
+- Yayından önce: kişi başı oda/bağlantı sınırı yok; `pixelfx` proje dışında (`../pixelfx`), bulutta derlenemez. Barındırma araştırması: `.superpowers/sdd/2026-12-28-cevrim-ici-oda/hosting.md`.
+- Bilinen kusurlar: son 2-3 sn'de ya da arka sekmede satın alma kaybolabilir; vergiden iflasta mesaj yok; oda kuran yenilerse yöneticilik geçer; akıcılık ve ses gözle/kulakla denenmedi.
