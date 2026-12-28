@@ -66,3 +66,33 @@ test('yeni sekme boş, yenilenen sekme koltuğa döner; oda silinince sayfa yeni
   assert.equal(location.hash, '');
   assert.equal(yeni.kayitliAnahtar(oda.kod), null);
 });
+
+test('oda dururken kopan bağlantı aynı koltuğa döner', async (t) => {
+  const sunucu = await baslat({ port: 0 });
+  const Gercek = globalThis.WebSocket;
+  const soketler = [];
+  globalThis.WebSocket = class extends Gercek {
+    constructor(url) { super(url); soketler.push(this); }
+  };
+  globalThis.sessionStorage = depo();
+  location.hash = '';
+  const b = uzakBaglanti({ url: `ws://localhost:${sunucu.port}/ws` });
+  t.after(async () => {
+    b.kapat();
+    globalThis.WebSocket = Gercek;
+    await sunucu.kapat();
+  });
+
+  const girdi = bekle(b, 'odaDinle');
+  b.lobi({ t: 'kur', ad: 'Ali' });
+  const [oda] = await girdi;
+
+  const koptu = bekle(b, 'kopmaDinle');
+  const dondu = bekle(b, 'baglandiDinle');
+  soketler[0].close();
+  assert.equal((await koptu)[1], false);
+  await dondu;
+  assert.equal(soketler.length, 2);
+  assert.equal(b.oda.kod, oda.kod);
+  assert.equal(b.oda.sen, 0);
+});
