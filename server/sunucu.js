@@ -53,12 +53,25 @@ function dosyaYolu(kok, url) {
   return tam.startsWith(kok + sep) ? tam : null;
 }
 
+// If-None-Match listesinde dosyanın etiketi (ya da '*') var mı; zayıf karşılaştırma
+function degismemis(baslik, etag) {
+  const yalin = (e) => e.trim().replace(/^W\//, '');
+  return !!baslik && baslik.split(',').some((e) => e.trim() === '*' || yalin(e) === yalin(etag));
+}
+
 async function dosyaSun(kok, istek, yanit) {
   if (istek.method !== 'GET' && istek.method !== 'HEAD') return yanit.writeHead(405, { allow: 'GET, HEAD' }).end();
   const tam = dosyaYolu(kok, istek.url);
   const bilgi = tam && await stat(tam).catch(() => null);
   if (!bilgi?.isFile()) return yanit.writeHead(404).end();
+  // Vite assets/ adlarına içerik özeti koyar; diğerleri her seferinde sorulur
+  const onbellek = {
+    etag: `W/"${bilgi.size.toString(16)}-${Math.trunc(bilgi.mtimeMs).toString(16)}"`,
+    'cache-control': tam.startsWith(join(kok, 'assets') + sep) ? 'public, max-age=31536000, immutable' : 'no-cache',
+  };
+  if (degismemis(istek.headers['if-none-match'], onbellek.etag)) return yanit.writeHead(304, onbellek).end();
   yanit.writeHead(200, {
+    ...onbellek,
     'content-type': TURLER[extname(tam).toLowerCase()] ?? 'application/octet-stream',
     'content-length': bilgi.size,
     'x-content-type-options': 'nosniff',

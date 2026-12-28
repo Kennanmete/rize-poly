@@ -179,10 +179,10 @@ test('karar süresi herkes oynatildi dedikten sonra başlar', () => {
   assert.equal(l.kisiler[0].sayi('olaylar'), 2);
 });
 
-test('onay gelmese de 10 sn sonra karar süresi başlar', () => {
+test('onay gelmese de 15 sn sonra karar süresi başlar', () => {
   const l = oyun(2);
   onayla([l.kisiler[0]]);
-  l.saat.ilerle(10000 + 29999);
+  l.saat.ilerle(15000 + 29999);
   assert.equal(l.kisiler[0].sayi('olaylar'), 1);
   l.saat.ilerle(1);
   assert.equal(l.kisiler[0].sayi('olaylar'), 2);
@@ -423,4 +423,95 @@ test('beklenmeyen iç hata fırlatmaz, hata döndürür ve oda bozulmaz', (t) =>
   patla = false;
   l.kisiler[0].yolla({ t: 'basla' });
   assert.equal(l.kisiler[1].sayi('olaylar'), 1);
+});
+
+// Sırada olmayan iflas ederse sıradaki hamleyle oyun biter
+function bitenOyun(n = 2, hazirla = () => {}) {
+  let motor;
+  const surucuKur = (rastgele) => surucuOlustur({ motor: (motor = oyunMotoruOlustur({ OY, KARELER, rastgele })) });
+  const l = lobi(n, ortam(tohumlu(), { surucuKur }));
+  hazirla(l);
+  l.kisiler[0].yolla({ t: 'basla' });
+  const a = l.kisiler[0];
+  const sira = durum(a).bekleyen.oyuncuId;
+  for (const o of motor.oyuncular) if (o.id !== sira) o.iflas = true;
+  for (let i = 0; i < 20 && !durum(a).kazanan; i++) l.saat.ilerle(40000);
+  assert.ok(durum(a).kazanan, 'oyun bitmedi');
+  return l;
+}
+
+test("'yeniden': karakteri olmayan bağlı oyuncu boştaki karakterle oyuna girer", () => {
+  let gec;
+  const l = bitenOyun(2, (l) => {
+    gec = l.istemci();
+    gec.yolla({ t: 'katil', kod: l.kod, ad: 'G' });
+    const { anahtar } = gec.son('oda');
+    gec.koptu();
+    gec.anahtar = anahtar;
+  });
+  const donen = l.istemci();
+  donen.yolla({ t: 'geri', kod: l.kod, anahtar: gec.anahtar });
+  assert.equal(donen.son('oda').oyuncular[2].karakter, null);
+  l.kisiler[0].yolla({ t: 'yeniden' });
+  assert.equal(l.kisiler[0].sayi('hata'), 0);
+  assert.equal(donen.son('oda').oyuncular[2].karakter, 2);
+  assert.equal(durum(donen).kazanan, null);
+  assert.ok(durum(donen).bekleyen);
+});
+
+test("'yeniden' yine en az 2 bağlı oyuncu ister", () => {
+  const l = bitenOyun(2);
+  l.kisiler[1].koptu();
+  hataAlir(l.kisiler[0], { t: 'yeniden' });
+});
+
+test('başlamadan: oda doluyken katılan, kopuk bir koltuğun yerini alır', () => {
+  const l = lobi(4);
+  const [a, , c] = l.kisiler;
+  const { anahtar } = c.son('oda');
+  c.koptu();
+  const yeni = l.istemci();
+  yeni.yolla({ t: 'katil', kod: l.kod, ad: 'Y' });
+  assert.equal(yeni.son('oda').sen, 2);
+  assert.equal(a.son('oda').oyuncular.length, 4);
+  assert.deepEqual(a.son('oda').oyuncular[2], { koltuk: 2, ad: 'Y', karakter: null, bagli: true });
+  hataAlir(l.istemci(), { t: 'geri', kod: l.kod, anahtar }); // yeri verildi
+  hataAlir(l.istemci(), { t: 'katil', kod: l.kod, ad: 'Z' }); // herkes bağlı: oda dolu
+});
+
+test('başlamadan: oda dolu değilken kopuk koltuk korunur, anahtarla dönen karakterini bulur', () => {
+  const l = lobi(2);
+  const [, b] = l.kisiler;
+  const { anahtar } = b.son('oda');
+  b.koptu();
+  const yeni = l.istemci();
+  yeni.yolla({ t: 'katil', kod: l.kod, ad: 'Y' });
+  assert.equal(yeni.son('oda').oyuncular.length, 3);
+  const donen = l.istemci();
+  donen.yolla({ t: 'geri', kod: l.kod, anahtar });
+  assert.deepEqual(donen.son('oda').oyuncular[1], { koltuk: 1, ad: 'K1', karakter: 1, bagli: true });
+});
+
+test('başlamadan: kopuk koltuğun karakteri alınabilir; dönen yeniden seçer', () => {
+  const l = lobi(2);
+  const [a, b] = l.kisiler;
+  const { anahtar } = b.son('oda');
+  b.koptu();
+  const yeni = l.istemci();
+  yeni.yolla({ t: 'katil', kod: l.kod, ad: 'Y' });
+  yeni.yolla({ t: 'karakter', id: 1 });
+  assert.equal(yeni.sayi('hata'), 0);
+  assert.deepEqual(a.son('oda').oyuncular.map((o) => o.karakter), [0, null, 1]);
+  const donen = l.istemci();
+  donen.yolla({ t: 'geri', kod: l.kod, anahtar });
+  assert.equal(donen.son('oda').oyuncular[1].karakter, null);
+  hataAlir(donen, { t: 'karakter', id: 1 }); // alan artık bağlı
+  donen.yolla({ t: 'karakter', id: 2 });
+  assert.equal(a.son('oda').oyuncular[1].karakter, 2);
+});
+
+test('oyun başladıktan sonra kopuk oyuncunun karakteri alınmaz', () => {
+  const l = bitenOyun(3);
+  l.kisiler[2].koptu();
+  hataAlir(l.kisiler[1], { t: 'karakter', id: 2 });
 });

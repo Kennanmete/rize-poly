@@ -55,7 +55,7 @@ async function ortam(t, ek = {}) {
       yanit.on('end', () => coz({ kod: yanit.statusCode, tur: yanit.headers['content-type'], govde }));
     }).on('error', red).end();
   });
-  return { sunucu, istemci, getir };
+  return { sunucu, istemci, getir, dist };
 }
 
 const oda = (kosul = () => true) => (m) => m.t === 'oda' && kosul(m);
@@ -166,4 +166,39 @@ test("dist dışına çıkan yol ('/..%2f..%2fpackage.json') 404 verir", { timeo
     assert.ok(!yanit.govde.includes('GIZLI'), yol);
   }
   assert.equal((await getir('/')).kod, 200);
+});
+
+test("assets/ kalıcı saklanır, diğerleri her seferinde sorulur; değişmeyene 304", { timeout: 5000 }, async (t) => {
+  const { sunucu } = await ortam(t);
+  const al = (yol, secenek) => fetch(`http://127.0.0.1:${sunucu.port}${yol}`, secenek);
+  for (const [yol, saklama] of [['/', 'no-cache'], ['/assets/a.js', 'public, max-age=31536000, immutable']]) {
+    const ilk = await al(yol);
+    await ilk.text();
+    assert.equal(ilk.headers.get('cache-control'), saklama, yol);
+    const etag = ilk.headers.get('etag');
+    assert.ok(etag, yol);
+    for (const method of ['GET', 'HEAD']) {
+      for (const deger of [etag, `"eski", ${etag}`, etag.replace('W/', ''), '*']) {
+        const yine = await al(yol, { method, headers: { 'if-none-match': deger } });
+        assert.equal(yine.status, 304, `${yol} ${method} ${deger}`);
+        assert.equal(yine.headers.get('etag'), etag);
+        assert.equal(yine.headers.get('cache-control'), saklama);
+        assert.equal(await yine.text(), '');
+      }
+    }
+    const farkli = await al(yol, { headers: { 'if-none-match': '"eski"' } });
+    assert.equal(farkli.status, 200, yol);
+    assert.ok(await farkli.text());
+  }
+});
+
+test('dosya değişince ETag da değişir', { timeout: 5000 }, async (t) => {
+  const { sunucu, dist } = await ortam(t);
+  const al = (headers) => fetch(`http://127.0.0.1:${sunucu.port}/`, { headers });
+  const ilk = await al();
+  await ilk.text();
+  writeFileSync(join(dist, 'index.html'), '<p>yeni oyun</p>');
+  const sonra = await al({ 'if-none-match': ilk.headers.get('etag') });
+  assert.equal(sonra.status, 200);
+  assert.equal(await sonra.text(), '<p>yeni oyun</p>');
 });

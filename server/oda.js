@@ -7,7 +7,7 @@ import { surucuOlustur } from '../src/v3/oyunSurucu.js';
 
 const HARFLER = 'ABCDEFGHJKLMNPRSTUVYZ';
 const KARAR_MS = 30000;
-const ONAY_MS = 10000;
+const ONAY_MS = 15000;
 const KOPUK_MS = 1500;
 const BOS_ODA_MS = 600000;
 const EN_FAZLA_KOLTUK = 4;
@@ -144,6 +144,13 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
   const odaBul = (kod) => (typeof kod === 'string' ? odalar.get(kod.trim().toUpperCase()) : undefined);
   const yeniKoltuk = (ad) => ({ ad, anahtar: randomUUID(), karakter: null, baglanti: null });
 
+  // Karakteri olmayan bağlı koltuklara boşta olanları verir (en çok 4 koltuk, 4 karakter: hep yeter)
+  function karakterDagit(koltuklar, bagli) {
+    for (const k of bagli) {
+      k.karakter ??= OY.findIndex((_, id) => !koltuklar.some((d) => d.karakter === id));
+    }
+  }
+
   // Oyunu bağlı ve karakter seçmiş oyuncularla başlatır
   function oyunuBaslat(oda, baglanti) {
     const katilanlar = bagliKoltuklar(oda).map((k) => k.karakter).sort();
@@ -176,9 +183,11 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
       if (!oda) return hata(baglanti, 'Böyle bir oda yok.');
       if (!temiz) return hata(baglanti, 'Adın 1-16 karakter olmalı.');
       if (oda.surucu) return hata(baglanti, 'Bu odada oyun başlamış.');
-      if (oda.koltuklar.length >= EN_FAZLA_KOLTUK) return hata(baglanti, 'Oda dolu.');
+      // Oda doluysa kopuk bir koltuğun yeri yeni gelene verilir
+      const yer = oda.koltuklar.length < EN_FAZLA_KOLTUK ? oda.koltuklar.length : oda.koltuklar.findIndex((k) => !k.baglanti);
+      if (yer < 0) return hata(baglanti, 'Oda dolu.');
       const koltuk = yeniKoltuk(temiz);
-      oda.koltuklar.push(koltuk);
+      oda.koltuklar[yer] = koltuk;
       koltugaOtur(baglanti, oda, koltuk);
     },
     geri(baglanti, { kod, anahtar }) {
@@ -201,7 +210,10 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
       const { oda, koltuk } = baglanti;
       if (oyunSuruyor(oda)) return hata(baglanti, 'Oyun sürerken karakter değişmez.');
       if (!Number.isInteger(id) || id < 0 || id >= OY.length) return hata(baglanti, 'Böyle bir karakter yok.');
-      if (oda.koltuklar.some((k) => k !== koltuk && k.karakter === id)) return hata(baglanti, 'Bu karakter seçilmiş.');
+      const sahip = oda.koltuklar.find((k) => k !== koltuk && k.karakter === id);
+      // Oyun başlamadan kopuk oyuncunun karakteri alınabilir
+      if (sahip && (sahip.baglanti || oda.surucu)) return hata(baglanti, 'Bu karakter seçilmiş.');
+      if (sahip) sahip.karakter = null;
       koltuk.karakter = id;
       odaBildir(oda);
     },
@@ -215,6 +227,9 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
       const { oda, koltuk } = baglanti;
       if (oda.kurucu !== koltuk) return hata(baglanti, 'Yeni oyunu yalnız odayı kuran açar.');
       if (!oda.surucu || oyunSuruyor(oda)) return hata(baglanti, 'Oyun henüz bitmedi.');
+      // Oyun sürerken karakter seçilemediği için seçmemiş olana burada verilir
+      const bagli = bagliKoltuklar(oda);
+      if (bagli.length >= 2) karakterDagit(oda.koltuklar, bagli);
       oyunuBaslat(oda, baglanti);
     },
     komut(baglanti, { komut }) {

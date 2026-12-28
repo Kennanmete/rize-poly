@@ -49,6 +49,13 @@ function alan(etiket, ozellikler, enter) {
   return { sar, girdi };
 }
 
+// Kopuk oyuncunun karakteri alınabilir (sunucu onu o koltuktan düşürür)
+export function karakterDurumu(oda, id) {
+  const sahip = oda.oyuncular.find((o) => o.karakter === id);
+  const secili = sahip?.koltuk === oda.sen;
+  return { kapali: Boolean(sahip?.bagli) && !secili, secili };
+}
+
 // Oyun başlayınca çözülür
 export function lobiGoster({ baglanti, OY }) {
   return new Promise((basladi) => {
@@ -138,9 +145,9 @@ export function lobiGoster({ baglanti, OY }) {
         return satir;
       }));
       karakterDugmeleri.forEach((d, id) => {
-        const sahip = oda.oyuncular.find((o) => o.karakter === id);
-        d.disabled = Boolean(sahip) && sahip.koltuk !== oda.sen;
-        d.setAttribute('aria-pressed', String(sahip?.koltuk === oda.sen));
+        const { kapali, secili } = karakterDurumu(oda, id);
+        d.disabled = kapali;
+        d.setAttribute('aria-pressed', String(secili));
       });
       baslat.hidden = oda.sen !== oda.kurucu;
       not.hidden = !baslat.hidden;
