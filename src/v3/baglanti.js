@@ -36,6 +36,40 @@ const NOT = 'rize-oda-not';                // yenilemeden sonra giriş ekranınd
 const kalici = (kod) => `rize-oda:${kod}`; // anahtar
 const ARALIKLAR = [1000, 2000, 4000, 8000, 10000];
 
+// Depo erişimi hata verebilir (site verisi engelli, kota dolu): o zaman değer bellekte tutulur.
+// 'sessionStorage' adına erişmek bile fırlatabildiği için hepsi try içinde.
+function depoKur(ad) {
+  const bellek = new Map(); // yalnız depoya yazılamayan ya da silinemeyen anahtarlar
+  return {
+    al(k) {
+      if (bellek.has(k)) return bellek.get(k);
+      try { return globalThis[ad].getItem(k); } catch { return null; }
+    },
+    yaz(k, v) {
+      try {
+        globalThis[ad].setItem(k, v);
+        bellek.delete(k);
+      } catch { bellek.set(k, v); }
+    },
+    sil(k) {
+      try {
+        globalThis[ad].removeItem(k);
+        bellek.delete(k);
+      } catch { bellek.set(k, null); }
+    },
+  };
+}
+const sekmeDepo = depoKur('sessionStorage');
+const kaliciDepo = depoKur('localStorage');
+
+// Sekmeye kayıtlı koltuk; kayıt bozuksa yok sayılır
+function sekmeKaydi() {
+  try {
+    const k = JSON.parse(sekmeDepo.al(SEKME));
+    return typeof k?.kod === 'string' && typeof k.anahtar === 'string' ? k : null;
+  } catch { return null; }
+}
+
 // Davet linkindeki oda kodu (#oda=KOD)
 export const linktekiKod = () => /^#oda=([a-z]{5})$/i.exec(location.hash)?.[1].toUpperCase() ?? '';
 const linkeYaz = (kod) => history.replaceState(null, '', `${location.pathname}${location.search}${kod ? `#oda=${kod}` : ''}`);
@@ -56,11 +90,11 @@ export function uzakBaglanti({ url }) {
   let bitti = false;          // bir daha bağlanılmaz
   let deneme = 0;
   let zamanlayici = null;
-  let not = sessionStorage.getItem(NOT) ?? '';
-  sessionStorage.removeItem(NOT);
+  let not = sekmeDepo.al(NOT) ?? '';
+  sekmeDepo.sil(NOT);
 
   // Kendiliğinden dönülecek koltuk; başka bir odanın linki açıldıysa dönülmez
-  let kimlik = JSON.parse(sessionStorage.getItem(SEKME) ?? 'null');
+  let kimlik = sekmeKaydi();
   if (kimlik && linktekiKod() && linktekiKod() !== kimlik.kod) kimlik = null;
 
   // Gönderilemeyen mesaj için false döner
@@ -89,8 +123,8 @@ export function uzakBaglanti({ url }) {
   }
 
   function unut(kod) {
-    localStorage.removeItem(kalici(kod));
-    if (JSON.parse(sessionStorage.getItem(SEKME) ?? 'null')?.kod === kod) sessionStorage.removeItem(SEKME);
+    kaliciDepo.sil(kalici(kod));
+    if (sekmeKaydi()?.kod === kod) sekmeDepo.sil(SEKME);
     if (kimlik?.kod === kod) kimlik = null;
   }
 
@@ -99,10 +133,10 @@ export function uzakBaglanti({ url }) {
       oda = mesaj;
       // localStorage yalnız koltuğa otururken yazılır: aynı tarayıcıdaki diğer
       // oyuncunun sekmesi her oda güncellemesinde kaydın üstüne yazmasın
-      if (geriKod || kimlik?.anahtar !== mesaj.anahtar) localStorage.setItem(kalici(mesaj.kod), mesaj.anahtar);
+      if (geriKod || kimlik?.anahtar !== mesaj.anahtar) kaliciDepo.yaz(kalici(mesaj.kod), mesaj.anahtar);
       geriKod = null;
       kimlik = { kod: mesaj.kod, anahtar: mesaj.anahtar };
-      sessionStorage.setItem(SEKME, JSON.stringify(kimlik));
+      sekmeDepo.yaz(SEKME, JSON.stringify(kimlik));
       linkeYaz(mesaj.kod);
       baglandi();
       for (const cb of odaDinleyiciler) cb(mesaj);
@@ -116,7 +150,7 @@ export function uzakBaglanti({ url }) {
         geriKod = null;
         if (oda) {
           bitti = true;
-          sessionStorage.setItem(NOT, mesaj.metin);
+          sekmeDepo.yaz(NOT, mesaj.metin);
           linkeYaz('');
           location.reload();
           return;
@@ -130,7 +164,7 @@ export function uzakBaglanti({ url }) {
       // Koltuğu yeni sekme aldı: geri bağlanılmaz, yenileyince de kendiliğinden geri alınmaz
       bitti = true;
       kimlik = null;
-      sessionStorage.removeItem(SEKME);
+      sekmeDepo.sil(SEKME);
       kopmaBildir('Bu koltuk başka bir sekmede açıldı.', true);
     }
   }
@@ -171,9 +205,9 @@ export function uzakBaglanti({ url }) {
     get not() { return not; },
     benimMi: (id) => id === benimKarakter(),
     yerelKoltuk: benimKarakter,
-    kayitliAnahtar: (kod) => localStorage.getItem(kalici(kod)),
+    kayitliAnahtar: (kod) => kaliciDepo.al(kalici(kod)),
     yerineDon(kod) {
-      const anahtar = localStorage.getItem(kalici(kod));
+      const anahtar = kaliciDepo.al(kalici(kod));
       return Boolean(anahtar) && geri({ kod, anahtar });
     },
     dinle(cb) { dinleyici = cb; },

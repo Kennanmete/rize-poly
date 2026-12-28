@@ -62,7 +62,11 @@ test('yeni sekme boş, yenilenen sekme koltuğa döner; oda silinince sayfa yeni
   await sunucu.kapat();
   assert.equal((await koptu)[1], false);
   sunucu = await baslat({ port });
-  while (!yenilendi) await new Promise((r) => setTimeout(r, 50));
+  const sonAn = Date.now() + 10000;
+  while (!yenilendi) {
+    assert.ok(Date.now() < sonAn, 'sayfa 10 sn içinde yenilenmedi');
+    await new Promise((r) => setTimeout(r, 50));
+  }
   assert.equal(location.hash, '');
   assert.equal(yeni.kayitliAnahtar(oda.kod), null);
 });
@@ -95,4 +99,51 @@ test('oda dururken kopan bağlantı aynı koltuğa döner', async (t) => {
   assert.equal(soketler.length, 2);
   assert.equal(b.oda.kod, oda.kod);
   assert.equal(b.oda.sen, 0);
+});
+
+// Site verisi engelliyken: depo adına erişmek de, çağrıları da fırlatır; kayıt bozuk da olabilir
+test('depo hata verince de oda kurulur ve kopan bağlantı koltuğa döner', async (t) => {
+  const sunucu = await baslat({ port: 0 });
+  const Gercek = globalThis.WebSocket;
+  const soketler = [];
+  globalThis.WebSocket = class extends Gercek {
+    constructor(url) { super(url); soketler.push(this); }
+  };
+  const asil = ['sessionStorage', 'localStorage'].map((ad) => [ad, Object.getOwnPropertyDescriptor(globalThis, ad)]);
+  const engelli = () => { throw new Error('SecurityError'); };
+  const acik = [];
+  t.after(async () => {
+    acik.forEach((b) => b.kapat());
+    for (const [ad, tanim] of asil) Object.defineProperty(globalThis, ad, tanim);
+    globalThis.WebSocket = Gercek;
+    await sunucu.kapat();
+  });
+  const bagla = () => {
+    const b = uzakBaglanti({ url: `ws://localhost:${sunucu.port}/ws` });
+    acik.push(b);
+    return b;
+  };
+  location.hash = '';
+
+  // Bozuk kayıt yok sayılır
+  for (const bozuk of ['{bozuk', 'null', '5', '{}']) {
+    globalThis.sessionStorage = { ...depo(), getItem: () => bozuk };
+    assert.equal(bagla().donuluyor, false);
+  }
+
+  for (const depoAlani of [{ get: engelli }, { value: { getItem: engelli, setItem: engelli, removeItem: engelli } }]) {
+    for (const [ad] of asil) Object.defineProperty(globalThis, ad, { configurable: true, ...depoAlani });
+    const b = bagla();
+    const girdi = bekle(b, 'odaDinle');
+    b.lobi({ t: 'kur', ad: 'Ali' });
+    const [oda] = await girdi;
+    assert.equal(b.kayitliAnahtar(oda.kod), oda.anahtar);
+
+    const dondu = bekle(b, 'baglandiDinle');
+    soketler.at(-1).close();
+    await dondu;
+    assert.equal(b.oda.kod, oda.kod);
+    b.kapat();
+    location.hash = '';
+  }
 });

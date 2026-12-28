@@ -20,7 +20,7 @@ Olmayanlar: yapay zekâ rakip, hesap, oyun kaydı (sunucu kapanınca odalar sili
 ## Oda modu
 
 - Sayfa giriş ekranıyla açılır: ad yaz, oda kur ya da 5 harfli kodla katıl, karakter seç; odayı kuran başlatır. Adresin sonuna `?tek=1` eklenirse tek ekranda 4 oyuncu oynanır.
-- Sıra akışını sunucu işletir. Karar süresi 30 sn; dolunca zar kendiliğinden atılır, satın alma/yükseltme/devralma pas geçilir, festival atlanır, havalimanında normal zar atılır. Boş oda 10 dk sonra silinir.
+- Sıra akışını sunucu işletir. Karar süresi 30 sn; dolunca zar kendiliğinden atılır, satın alma/yükseltme/devralma pas geçilir, festival atlanır, havalimanında normal zar atılır. Sırası gelen oyuncunun bağlantısı kopuksa 30 sn beklenmez: 1,5 sn sonra aynı kurallarla onun yerine oynanır. Boş oda 10 dk sonra silinir.
 - Sayfayı yenileyen koltuğuna kendiliğinden döner (`sessionStorage`, sekmeye özel).
 - Sekmeyi kapatan, `#oda=KOD` linkiyle ya da kodu yazarak **Yerine dön** düğmesine basar (`localStorage`, oda koduna göre). Bu anahtar kendiliğinden kullanılmaz; ikinci sekme koltuğu kazara kapmasın. Aynı tarayıcıda iki kişi oynarsa düğme en son oturan kişinin koltuğunu verir.
 - Koltuk başka sekmede açılırsa eski sekme geri bağlanmaz.
