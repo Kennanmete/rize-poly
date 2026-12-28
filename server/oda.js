@@ -11,6 +11,7 @@ const ONAY_MS = 10000;
 const KOPUK_MS = 1500;
 const BOS_ODA_MS = 600000;
 const EN_FAZLA_KOLTUK = 4;
+const EN_FAZLA_ODA = 500;
 
 const varsayilanSurucu = (rastgele) => surucuOlustur({ motor: oyunMotoruOlustur({ OY, KARELER, rastgele }) });
 
@@ -145,10 +146,13 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
 
   // Oyunu bağlı ve karakter seçmiş oyuncularla başlatır
   function oyunuBaslat(oda, baglanti) {
-    const katilanlar = bagliKoltuklar(oda).map((k) => k.karakter).filter((id) => id !== null).sort();
+    const katilanlar = bagliKoltuklar(oda).map((k) => k.karakter).sort();
+    if (katilanlar.includes(null)) return hata(baglanti, 'Herkes karakter seçmeli.');
     if (katilanlar.length < 2) return hata(baglanti, 'Karakter seçmiş en az 2 oyuncu gerekiyor.');
-    oda.surucu ??= surucuKur(rastgele);
-    const olaylar = oda.surucu.basla({ katilanlar, ilk: katilanlar[Math.floor(rastgele() * katilanlar.length)] });
+    // Sürücü ancak başlama başarılı olursa odaya bağlanır
+    const surucu = oda.surucu ?? surucuKur(rastgele);
+    const olaylar = surucu.basla({ katilanlar, ilk: katilanlar[Math.floor(rastgele() * katilanlar.length)] });
+    oda.surucu = surucu;
     odaBildir(oda);
     yay(oda, olaylar);
   }
@@ -160,6 +164,7 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
     kur(baglanti, { ad }) {
       const temiz = adTemizle(ad);
       if (!temiz) return hata(baglanti, 'Adın 1-16 karakter olmalı.');
+      if (odalar.size >= EN_FAZLA_ODA) return hata(baglanti, 'Sunucu dolu, biraz sonra dene.');
       const koltuk = yeniKoltuk(temiz);
       const oda = { kod: yeniKod(), koltuklar: [koltuk], kurucu: koltuk, surucu: null, no: 0, onayBekleyen: null, sonTarih: null, sayac: null, silme: null };
       odalar.set(oda.kod, oda);
@@ -184,6 +189,7 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
       koltugaOtur(baglanti, oda, koltuk);
       if (eski) {
         eski.bitti = true;
+        yolla(eski, { t: 'devralindi' }); // istemci kendiliğinden geri bağlanıp koltuğu geri almasın
         try { eski.kapat(); } catch { /* zaten kapalı */ }
       }
     },
@@ -215,13 +221,7 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
       const { oda, koltuk } = baglanti;
       if (!oyunSuruyor(oda)) return hata(baglanti, 'Şu an beklenen bir karar yok.');
       if (!komut || typeof komut !== 'object') return hata(baglanti, 'Geçersiz komut.');
-      let sonuc;
-      try {
-        sonuc = oda.surucu.komut(koltuk.karakter, komut);
-      } catch (e) {
-        console.error(e);
-        return hata(baglanti, 'Geçersiz komut.');
-      }
+      const sonuc = oda.surucu.komut(koltuk.karakter, komut);
       if (!sonuc.tamam) return hata(baglanti, sonuc.hata);
       yay(oda, sonuc.olaylar);
     },
@@ -238,10 +238,15 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
     return {
       mesaj(obj) {
         if (baglanti.bitti) return;
-        const tur = obj?.t;
-        const tablo = baglanti.oda ? odaIci : girisler;
-        if (typeof tur !== 'string' || !Object.hasOwn(tablo, tur)) return hata(baglanti, 'Geçersiz istek.');
-        tablo[tur](baglanti, obj);
+        try {
+          const tur = obj?.t;
+          const tablo = baglanti.oda ? odaIci : girisler;
+          if (typeof tur !== 'string' || !Object.hasOwn(tablo, tur)) return hata(baglanti, 'Geçersiz istek.');
+          tablo[tur](baglanti, obj);
+        } catch (e) {
+          console.error(e);
+          hata(baglanti, 'Geçersiz istek.');
+        }
       },
       koptu() {
         if (baglanti.bitti) return;

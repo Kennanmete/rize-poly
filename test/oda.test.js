@@ -50,7 +50,7 @@ function ortam(rastgele = tohumlu(), ek = {}) {
     c.sayi = (t) => c.gelen.filter((m) => m.t === t).length;
     return c;
   };
-  return { saat, istemci };
+  return { saat, istemci, yonetici };
 }
 
 // n kişilik bekleme odası; i. kişi i. karakteri seçer
@@ -85,7 +85,7 @@ const onayla = (kisiler) => kisiler.forEach((c) => c.yolla({ t: 'oynatildi', no:
 const hataAlir = (c, mesaj) => {
   const once = c.sayi('hata');
   c.yolla(mesaj);
-  assert.equal(c.sayi('hata'), once + 1, `hata beklenirdi: ${JSON.stringify(mesaj)}`);
+  assert.equal(c.sayi('hata'), once + 1, 'hata beklenirdi');
   assert.equal(typeof c.son('hata').metin, 'string');
 };
 
@@ -360,4 +360,67 @@ test('gönderimi patlayan bağlantı odayı düşürmez', () => {
   b.mesaj({ t: 'kur', ad: 'a' });
   b.mesaj(null);
   b.koptu();
+});
+
+test('500 oda varken yeni oda kurulmaz; oda silinince yeniden kurulur', () => {
+  const o = ortam();
+  const kuranlar = Array.from({ length: 500 }, () => {
+    const c = o.istemci();
+    c.yolla({ t: 'kur', ad: 'a' });
+    return c;
+  });
+  assert.equal(kuranlar.at(-1).sayi('oda'), 1);
+  const fazla = o.istemci();
+  hataAlir(fazla, { t: 'kur', ad: 'b' });
+  assert.equal(fazla.sayi('oda'), 0);
+  kuranlar[0].koptu();
+  o.saat.ilerle(600000);
+  fazla.yolla({ t: 'kur', ad: 'b' });
+  assert.equal(fazla.sayi('oda'), 1);
+});
+
+test('bağlı biri karakter seçmeden oyun başlamaz', () => {
+  const l = lobi(2);
+  const yeni = l.istemci();
+  yeni.yolla({ t: 'katil', kod: l.kod, ad: 'Y' });
+  hataAlir(l.kisiler[0], { t: 'basla' });
+  assert.equal(l.kisiler[0].sayi('olaylar'), 0);
+  yeni.koptu(); // kopuk ve seçmemiş olan engel değil
+  l.kisiler[0].yolla({ t: 'basla' });
+  assert.equal(l.kisiler[0].sayi('olaylar'), 1);
+});
+
+test("koltuk devralınınca eski bağlantıya kapanmadan önce 'devralindi' gider", () => {
+  const o = ortam();
+  const sira = [];
+  const l = lobi(1, o);
+  const { anahtar } = l.kisiler[0].son('oda');
+  const yeni = o.istemci();
+  yeni.yolla({ t: 'geri', kod: l.kod, anahtar });
+  assert.equal(l.kisiler[0].gelen.at(-1).t, 'devralindi');
+  assert.equal(l.kisiler[0].kapandi, true);
+  assert.equal(yeni.sayi('devralindi'), 0);
+  // sıra: önce mesaj, sonra kapatma
+  const eski = o.yonetici.baglan((m) => sira.push(m.t), () => sira.push('kapat'));
+  eski.mesaj({ t: 'geri', kod: l.kod, anahtar });
+  sira.length = 0;
+  o.istemci().yolla({ t: 'geri', kod: l.kod, anahtar });
+  assert.deepEqual(sira, ['devralindi', 'kapat']);
+});
+
+test('beklenmeyen iç hata fırlatmaz, hata döndürür ve oda bozulmaz', (t) => {
+  t.mock.method(console, 'error', () => {});
+  let patla = true;
+  const surucuKur = (rastgele) => {
+    const s = surucuOlustur({ motor: oyunMotoruOlustur({ OY, KARELER, rastgele }) });
+    const { basla } = s;
+    s.basla = (a) => { if (patla) throw new Error('patladı'); return basla(a); };
+    return s;
+  };
+  const l = lobi(2, ortam(tohumlu(), { surucuKur }));
+  hataAlir(l.kisiler[0], { t: 'basla' });
+  hataAlir(l.kisiler[0], { get t() { throw new Error('patladı'); } });
+  patla = false;
+  l.kisiler[0].yolla({ t: 'basla' });
+  assert.equal(l.kisiler[1].sayi('olaylar'), 1);
 });
