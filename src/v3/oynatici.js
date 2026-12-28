@@ -24,6 +24,7 @@ export function oynaticiKur({
   kirTetikle,
   ses,
   benimMi,
+  yerelKoltuk,
   yerYaz,
   zarButonAyarla,
   tekrar,
@@ -418,8 +419,8 @@ export function oynaticiKur({
             } else {
               const odeyen = motor.oyuncuGetir(kiraOdeyen);
               const iflas = olaylar.some((x) => x.tip === 'iflas' && x.oyuncuId === kiraOdeyen);
-              // Tek ekranda herkes 'benim': bugünkü ses (Fadime'nin kirası) korunur
-              ses?.para?.(benimMi(e.oyuncuId) && (!benimMi(kiraOdeyen) || e.oyuncuId === 0));
+              // Kirayı bu ekranın koltuğu alıyorsa kazanç sesi
+              ses?.para?.(e.oyuncuId === yerelKoltuk());
               yerYaz(
                 iflas
                   ? `${odeyen.ad} kirayı ödeyemeyip iflas etti!`
@@ -584,6 +585,12 @@ export function oynaticiKur({
           // Oyunun ilk turunda bekleme yok; ayna önceki oyundan kalmış olabilir, önce yüklenir
           if (sonTur === null) {
             motor.durumYukle(durum);
+            // Odada oynamayan karakterin piyonu karede yer tutmasın
+            const yoklar = motor.oyuncular.filter((x) => x.yok);
+            if (yoklar.length) {
+              yoklar.forEach((x) => { P[x.id].at = -1; });
+              kareHizala(BASLANGIC_KARE);
+            }
           } else {
             tazele();
             if (kartBekle) await bekle(550);

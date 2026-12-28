@@ -5,6 +5,7 @@ import { oyunUiKur } from './oyunUi.js';
 import { yerelBaglanti } from './baglanti.js';
 import { oynaticiKur } from './oynatici.js';
 import { kararKur } from './karar.js';
+import { uyariGoster } from './lobi.js';
 
 export function oyunAkisiKur({
   OY,
@@ -23,15 +24,19 @@ export function oyunAkisiKur({
   kirTetikle,
   odakla,
   ses,
+  uzak = null, // oda bağlantısı; verilmezse tek ekran
 }) {
   const motor = oyunMotoruOlustur({ OY, KARELER }); // yalnız ayna: kuralları sürücü işletir
   const ui = oyunUiKur({ OY });
-  const baglanti = yerelBaglanti({ KARELER, OY, katilanlar: [0, 1, 2, 3] });
+  const baglanti = uzak ?? yerelBaglanti({ KARELER, OY, katilanlar: [0, 1, 2, 3] });
 
   let oturumNo = 0;
   let sirada = 0;             // oynatılmayı bekleyen ileti sayısı
   let kuyruk = Promise.resolve();
   let bekleyen = null;        // ekrandaki karar
+  let sonPaket = null;
+  let oyunBitmisti = true;    // odada: sıradaki bitmemiş oyun yenisidir
+  let sureSayaci = null;
 
   const kareAd = (i) => (KARELER[i]?.ad ?? '').replace(/\s+/g, ' ').trim();
   const zarEl = () => document.getElementById('zar');
@@ -52,6 +57,7 @@ export function oyunAkisiKur({
     motor, ui, OY, KARELER, P, bina, zarFx, zarTablo, varisYak, varisKapat, adimYak,
     kareHizala, piyonNokta, tumu, odakla, kirTetikle, ses, yerYaz, zarButonAyarla,
     benimMi: (id) => baglanti.benimMi(id),
+    yerelKoltuk: baglanti.yerelKoltuk,
     tekrar: () => yeniOyun(),
   });
 
@@ -67,17 +73,81 @@ export function oyunAkisiKur({
 
   function gonder(komut) {
     const sonuc = baglanti.gonder(komut);
-    if (sonuc && !sonuc.tamam && komut.no === bekleyen?.no) {
+    // Odada cevap sonra gelir: o zamana kadar zar düğmesi kapalı
+    if (uzak) zarButonAyarla(false, zarEl()?.textContent);
+    else if (sonuc && !sonuc.tamam && komut.no === bekleyen?.no) {
       yerYaz(sonuc.hata);
       kararGoster();
     }
   }
 
-  baglanti.dinle(({ olaylar, durum }) => {
+  // ---------- Kalan süre (yalnız odada) ----------
+
+  function sureDurdur() {
+    clearInterval(sureSayaci);
+    document.getElementById('sure')?.remove();
+  }
+
+  function sureBaslat(ms) {
+    sureDurdur();
+    if (!bekleyen) return;
+    const el = document.createElement('div');
+    el.id = 'sure';
+    document.body.append(el);
+    const son = Date.now() + ms;
+    const { oyuncuId } = bekleyen;
+    const yaz = () => {
+      const kim = baglanti.benimMi(oyuncuId) ? 'Sıra sende' : `${OY[oyuncuId].ad} oynuyor`;
+      el.textContent = `${kim} · ${Math.max(0, Math.ceil((son - Date.now()) / 1000))} sn`;
+    };
+    yaz();
+    sureSayaci = setInterval(yaz, 250);
+  }
+
+  // ---------- Paketler ----------
+
+  // Bekleyen animasyonları bırakır: eski kuyruk bir daha işlemez
+  function kuyrukSifirla() {
+    oturumNo++;
+    sirada = 0;
+    kuyruk = Promise.resolve();
+    bekleyen = null;
+    karar.kapat();
+    sureDurdur();
+  }
+
+  // Odada sunucu karar süresini başlatmak için onay bekler
+  const onayla = (paket) => { if (uzak) baglanti.oynatildi(paket.no); };
+
+  function kararaGec({ durum, kalanMs }) {
+    bekleyen = durum.bekleyen;
+    kararGoster();
+    if (uzak) sureBaslat(kalanMs);
+  }
+
+  // Animasyonsuz: güncel durum doğrudan çizilir
+  function atlaGec(paket) {
+    kuyrukSifirla();
+    oynatici.atla(paket.durum);
+    onayla(paket);
+    kararaGec(paket);
+  }
+
+  baglanti.dinle((paket) => {
+    const { olaylar, durum } = paket;
+    if (uzak) {
+      // Yeni oyunu sunucu başlatır: ilk paketinde her ekran tahtasını sıfırlar
+      if (oyunBitmisti && !durum.kazanan) tahtaSifirla();
+      oyunBitmisti = Boolean(durum.kazanan);
+      sonPaket = paket;
+      // Arka plandaki sekme ya da biriken paket: animasyon beklenmez
+      if (document.hidden || sirada > 0) return atlaGec(paket);
+    }
     const no = oturumNo;
     sirada++;
     bekleyen = null;
     karar.kapat();
+    sureDurdur();
     zarButonAyarla(false, zarEl()?.textContent);
     kuyruk = kuyruk
       .then(async () => {
@@ -91,11 +161,40 @@ export function oyunAkisiKur({
         if (no === oturumNo) oynatici.atla(durum);
       })
       .then(() => {
-        if (no !== oturumNo || --sirada > 0) return;
-        bekleyen = durum.bekleyen;
-        kararGoster();
+        if (no !== oturumNo) return;
+        onayla(paket);
+        if (--sirada > 0) return;
+        kararaGec(paket);
       });
   });
+
+  if (uzak) {
+    document.body.dataset.uzak = '1';
+    zarButonAyarla(false);
+
+    // Oynatma sürerken sekme arkaya giderse kare döngüsü durur: güncel duruma geçilir
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && sirada > 0) atlaGec(sonPaket);
+    });
+
+    uzak.odaDinle((oda) => {
+      // Yeni oyun düğmeleri yalnız odayı kuranda (index.html)
+      document.body.toggleAttribute('data-misafir', oda.sen !== oda.kurucu);
+    });
+
+    uzak.hataDinle((metin, komutReddi) => {
+      if (!uzak.oda?.basladi) return; // bekleme ekranı kendisi gösterir
+      yerYaz(metin);
+      if (komutReddi) kararGoster();
+    });
+
+    uzak.kopmaDinle((neden) => {
+      kuyrukSifirla();
+      oynatici.iptal();
+      zarButonAyarla(false);
+      uyariGoster(neden);
+    });
+  }
 
   // ---------- Portföy ----------
 
@@ -146,13 +245,8 @@ export function oyunAkisiKur({
 
   // ---------- Yeni Oyun ----------
 
-  function yeniOyun() {
-    oturumNo++;
-    sirada = 0;
-    kuyruk = Promise.resolve();
-    bekleyen = null;
-
-    karar.kapat();
+  function tahtaSifirla() {
+    kuyrukSifirla();
     oynatici.iptal();
     bina?.sifirla?.();
 
@@ -171,6 +265,11 @@ export function oyunAkisiKur({
     kareHizala(BASLANGIC_KARE);
 
     kirTetikle?.(4);
+  }
+
+  function yeniOyun() {
+    if (uzak) return uzak.lobi({ t: 'yeniden' });
+    tahtaSifirla();
     baglanti.basla();
   }
 

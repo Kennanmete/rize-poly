@@ -14,6 +14,8 @@ import { koseKur } from './tahtaKose.js';
 import { zarSistemi } from './zarEfekt.js';
 import { zarTabloSistemi } from './zarTablo.js';
 import { oyunAkisiKur } from './oyunAkisi.js';
+import { uzakBaglanti } from './baglanti.js';
+import { lobiGoster } from './lobi.js';
 import { paraBicimle } from './oyunMotoru.js';
 import { karakterMalzemeYukselt, kameraOdakSistemi } from './karakterIsik.js';
 import { sesSistemi } from './sesEfekt.js';
@@ -102,6 +104,8 @@ const yuzle = (z, n, y) => z.q.setFromAxisAngle(V(0, 1, 0), y).multiply(new THRE
 const ses = sesSistemi();
 const zarFx = zarSistemi({ masa, zar, yuzle, camera, ses });
 const zarDugme = $('zar'), zarKose = V(0,0,0);
+const TEK_EKRAN = new URLSearchParams(location.search).get('tek') === '1';
+if (!TEK_EKRAN) zarDugme.disabled = true;
 function zarDugmeKonumla() {
   if (zarDugme.disabled || basilan !== null) return;
   let sol = Infinity, sag = -Infinity, alt = -Infinity;
@@ -144,7 +148,9 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
       y: THREE.MathUtils.clamp(sy, 230, Math.max(230, innerHeight - 80)),
     };
   };
+  const uzak = TEK_EKRAN ? null : uzakBaglanti({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` });
   akis = oyunAkisiKur({
+    uzak,
     OY,
     KARELER,
     P,
@@ -162,7 +168,8 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
     kirTetikle: (n = 4) => { kir = Math.max(kir, n); },
     ses,
   });
-  akis.yeniOyun();
+  if (uzak) lobiGoster({ baglanti: uzak, OY });
+  else akis.yeniOyun();
   if (window.__d) { window.__d.bina = bina; window.__d.kose = kose; window.__d.akis = akis; window.__d.motor = akis.motor; }
   const bul = n => c5.scene.getObjectByName(n) ?? c4.scene.getObjectByName(n) ?? c3.scene.getObjectByName(n) ?? c2.scene.getObjectByName(n) ?? b.scene.getObjectByName(n) ?? a.scene.getObjectByName(n), parca = (n, k, ov) => { const o = new THREE.Group(); bul(n).traverse(c => { if (c.isMesh) { const m = M[ov?.[c.material.name] ?? c.material.name] ?? M.demir, g = c.geometry.clone(); if (!DUZ.has(m)) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * k * 4 / 3, u.getY(i) * k * 4 / 3); } const e = new THREE.Mesh(g, m); e.castShadow = true; o.add(e); } }); o.scale.setScalar(k); return o; }, kur = (n, x, y, z, ry = 0, k = 1, ov) => { const m = mx(x, y, z, ry, k), zo = hedef !== kova || n === 'iskele' || n === 'fener' ? zg.scene.getObjectByName('Z_' + n) : null; if (zo) return void zo.traverse(c => { if (!c.isMesh) return; const a = c.material.name.slice(2), w = ov?.[a] ?? a; koy(c.geometry, M['z_' + w] ?? M[w] ?? M.z_detay, m); }); bul(n).traverse(c => { if (c.isMesh) koy(c.geometry, M[ov?.[c.material.name] ?? c.material.name] ?? M.demir, m, k * 4 / 3); }); }, kr = (i, n, lx, lz, k, dr = 0, ov) => { const [x, z] = yerel(i, lx, lz); kur(n, x, .02, z, kare(i).r * PI / 2 + dr, k, ov); };
   const tekM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), RENK = { ahsap: '#7a5232', ahsap_dik: '#5c3d27', temel: '#8b8980', duvar: '#d8c9a6' }; tekM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vColor.rgb*step(1.01,max(vColor.r,max(vColor.g,vColor.b)));'); };
