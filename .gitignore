@@ -1,5 +1,7 @@
 node_modules/
 dist/
+yedek/
 .serena/
 .superpowers/
 __pycache__/
+hud-vitrin.html
