@@ -28,62 +28,162 @@ export function yerelBaglanti({ KARELER, OY, katilanlar = [0, 1, 2, 3] }) {
   };
 }
 
+// Koltuk bilgisi: sessionStorage sekmeye özeldir, yenileyince kendiliğinden kullanılır.
+// localStorage (oda koduna göre) kendiliğinden kullanılmaz: yalnız "Yerine dön" düğmesi içindir,
+// yoksa ikinci bir sekme koltuğu kazara kapar.
+const SEKME = 'rize-oda';                  // { kod, anahtar }
+const NOT = 'rize-oda-not';                // yenilemeden sonra giriş ekranında yazılacak not
+const kalici = (kod) => `rize-oda:${kod}`; // anahtar
+const ARALIKLAR = [1000, 2000, 4000, 8000, 10000];
+
+// Davet linkindeki oda kodu (#oda=KOD)
+export const linktekiKod = () => /^#oda=([a-z]{5})$/i.exec(location.hash)?.[1].toUpperCase() ?? '';
+const linkeYaz = (kod) => history.replaceState(null, '', `${location.pathname}${location.search}${kod ? `#oda=${kod}` : ''}`);
+
 export function uzakBaglanti({ url }) {
-  const soket = new WebSocket(url);
-  const sirada = [];          // soket açılmadan gönderilenler
   const odaDinleyiciler = [];
   const hataDinleyiciler = [];
   const kopmaDinleyiciler = [];
+  const baglandiDinleyiciler = [];
+  let soket = null;
+  let sirada = [];            // ilk bağlantı açılmadan gönderilenler
+  let ilk = true;             // soket henüz hiç açılmadı ya da kapanmadı
   let dinleyici = null;
   let oda = null;             // sunucudan gelen son 'oda' mesajı
   let komutBekliyor = false;  // yollanan komutun cevabı henüz gelmedi
-  let kopma = null;           // bağlantı bittiyse nedeni
+  let geriKod = null;         // cevabı beklenen 'geri' isteğinin oda kodu
+  let kopma = null;           // bağlantı yokken [neden, kalıcı mı]
+  let bitti = false;          // bir daha bağlanılmaz
+  let deneme = 0;
+  let zamanlayici = null;
+  let not = sessionStorage.getItem(NOT) ?? '';
+  sessionStorage.removeItem(NOT);
 
-  const yolla = (mesaj) => {
+  // Kendiliğinden dönülecek koltuk; başka bir odanın linki açıldıysa dönülmez
+  let kimlik = JSON.parse(sessionStorage.getItem(SEKME) ?? 'null');
+  if (kimlik && linktekiKod() && linktekiKod() !== kimlik.kod) kimlik = null;
+
+  // Gönderilemeyen mesaj için false döner
+  function yolla(mesaj) {
     if (soket.readyState === WebSocket.OPEN) soket.send(JSON.stringify(mesaj));
-    else if (soket.readyState === WebSocket.CONNECTING) sirada.push(mesaj);
-  };
-
-  function bitir(neden) {
-    if (kopma) return;
-    kopma = neden;
-    for (const cb of kopmaDinleyiciler) cb(neden);
+    else if (ilk && !bitti) sirada.push(mesaj);
+    else return false;
+    return true;
   }
 
-  soket.addEventListener('open', () => sirada.splice(0).forEach(yolla));
-  soket.addEventListener('close', () => bitir('Sunucu bağlantısı koptu.'));
-  soket.addEventListener('message', (e) => {
-    if (kopma) return;
-    const mesaj = JSON.parse(e.data);
+  function geri(istek) {
+    geriKod = istek.kod;
+    return yolla({ t: 'geri', ...istek });
+  }
+
+  function kopmaBildir(neden, kesin) {
+    kopma = [neden, kesin];
+    for (const cb of kopmaDinleyiciler) cb(neden, kesin);
+  }
+
+  function baglandi() {
+    deneme = 0;
+    if (!kopma) return;
+    kopma = null;
+    for (const cb of baglandiDinleyiciler) cb();
+  }
+
+  function unut(kod) {
+    localStorage.removeItem(kalici(kod));
+    if (JSON.parse(sessionStorage.getItem(SEKME) ?? 'null')?.kod === kod) sessionStorage.removeItem(SEKME);
+    if (kimlik?.kod === kod) kimlik = null;
+  }
+
+  function mesajGeldi(mesaj) {
     if (mesaj.t === 'oda') {
       oda = mesaj;
+      // localStorage yalnız koltuğa otururken yazılır: aynı tarayıcıdaki diğer
+      // oyuncunun sekmesi her oda güncellemesinde kaydın üstüne yazmasın
+      if (geriKod || kimlik?.anahtar !== mesaj.anahtar) localStorage.setItem(kalici(mesaj.kod), mesaj.anahtar);
+      geriKod = null;
+      kimlik = { kod: mesaj.kod, anahtar: mesaj.anahtar };
+      sessionStorage.setItem(SEKME, JSON.stringify(kimlik));
+      linkeYaz(mesaj.kod);
+      baglandi();
       for (const cb of odaDinleyiciler) cb(mesaj);
     } else if (mesaj.t === 'olaylar') {
       komutBekliyor = false;
       dinleyici?.(mesaj);
     } else if (mesaj.t === 'hata') {
+      if (geriKod) {
+        // Oda silinmiş: oda ekranı açıksa sayfa baştan kurulup giriş ekranına dönülür
+        unut(geriKod);
+        geriKod = null;
+        if (oda) {
+          bitti = true;
+          sessionStorage.setItem(NOT, mesaj.metin);
+          linkeYaz('');
+          location.reload();
+          return;
+        }
+        baglandi();
+      }
       const komutReddi = komutBekliyor;
       komutBekliyor = false;
       for (const cb of hataDinleyiciler) cb(mesaj.metin, komutReddi);
     } else if (mesaj.t === 'devralindi') {
-      // Koltuğu yeni sekme aldı: geri bağlanılmaz
-      bitir('Bu koltuk başka bir sekmede açıldı.');
+      // Koltuğu yeni sekme aldı: geri bağlanılmaz, yenileyince de kendiliğinden geri alınmaz
+      bitti = true;
+      kimlik = null;
+      sessionStorage.removeItem(SEKME);
+      kopmaBildir('Bu koltuk başka bir sekmede açıldı.', true);
     }
-  });
+  }
+
+  function ac() {
+    const s = new WebSocket(url);
+    soket = s;
+    s.addEventListener('open', () => {
+      ilk = false;
+      const bekleyenler = sirada.splice(0);
+      if (kimlik) geri(kimlik); // koltuğa dönülürken eski istekler yollanmaz
+      else {
+        baglandi();
+        bekleyenler.forEach(yolla);
+      }
+    });
+    s.addEventListener('close', () => {
+      if (bitti) return;
+      ilk = false;
+      sirada = [];
+      komutBekliyor = false;
+      geriKod = null;
+      // Artan aralıklarla yeniden dene
+      zamanlayici = setTimeout(ac, ARALIKLAR[Math.min(deneme++, ARALIKLAR.length - 1)]);
+      kopmaBildir('Bağlantı koptu. Yeniden bağlanılıyor...', false);
+    });
+    s.addEventListener('message', (e) => { if (!bitti) mesajGeldi(JSON.parse(e.data)); });
+  }
+
+  ac();
 
   const benimKarakter = () => oda?.oyuncular[oda.sen]?.karakter ?? null;
 
   return {
     get oda() { return oda; },
+    // Sayfa açıldı, koltuğa kendiliğinden dönülüyor
+    get donuluyor() { return Boolean(kimlik) && !oda; },
+    get not() { return not; },
     benimMi: (id) => id === benimKarakter(),
     yerelKoltuk: benimKarakter,
+    kayitliAnahtar: (kod) => localStorage.getItem(kalici(kod)),
+    yerineDon(kod) {
+      const anahtar = localStorage.getItem(kalici(kod));
+      return Boolean(anahtar) && geri({ kod, anahtar });
+    },
     dinle(cb) { dinleyici = cb; },
     odaDinle(cb) { odaDinleyiciler.push(cb); },
     hataDinle(cb) { hataDinleyiciler.push(cb); },
     kopmaDinle(cb) {
       kopmaDinleyiciler.push(cb);
-      if (kopma) cb(kopma);
+      if (kopma) cb(...kopma);
     },
+    baglandiDinle(cb) { baglandiDinleyiciler.push(cb); },
     lobi: yolla,
     // Cevap 'olaylar' ya da 'hata' olarak sonradan gelir: bir şey döndürülmez
     gonder(komut) {
@@ -91,5 +191,11 @@ export function uzakBaglanti({ url }) {
       yolla({ t: 'komut', komut });
     },
     oynatildi(no) { yolla({ t: 'oynatildi', no }); },
+    // Yalnız testler için
+    kapat() {
+      bitti = true;
+      clearTimeout(zamanlayici);
+      soket.close();
+    },
   };
 }

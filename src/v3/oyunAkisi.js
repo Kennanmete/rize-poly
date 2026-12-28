@@ -5,7 +5,7 @@ import { oyunUiKur } from './oyunUi.js';
 import { yerelBaglanti } from './baglanti.js';
 import { oynaticiKur } from './oynatici.js';
 import { kararKur } from './karar.js';
-import { uyariGoster } from './lobi.js';
+import { uyariGoster, uyariKapat } from './lobi.js';
 
 export function oyunAkisiKur({
   OY,
@@ -186,14 +186,17 @@ export function oyunAkisiKur({
       if (!uzak.oda?.basladi) return; // bekleme ekranı kendisi gösterir
       yerYaz(metin);
       if (komutReddi) kararGoster();
+      else yeniOyunReddi(metin);
     });
 
-    uzak.kopmaDinle((neden) => {
+    uzak.kopmaDinle((neden, kalici) => {
       kuyrukSifirla();
       oynatici.iptal();
       zarButonAyarla(false);
-      uyariGoster(neden);
+      uyariGoster(neden, kalici);
     });
+    // Koltuğa dönülünce sunucu güncel durumu yollar, tahta ondan çizilir
+    uzak.baglandiDinle(uyariKapat);
   }
 
   // ---------- Portföy ----------
@@ -267,8 +270,23 @@ export function oyunAkisiKur({
     kirTetikle?.(4);
   }
 
+  // Odada sunucu reddedebilir: oyun sonu penceresi açık kalır, nedeni içine yazılır
+  function yeniOyunReddi(metin) {
+    const govde = document.querySelector('#oyun-bitti .zafer-govde');
+    if (!govde) return;
+    const yazi = govde.querySelector('.lobi-hata') ?? govde.appendChild(document.createElement('div'));
+    yazi.className = 'lobi-hata';
+    yazi.setAttribute('role', 'alert');
+    yazi.textContent = metin;
+    govde.querySelector('button').disabled = false;
+  }
+
   function yeniOyun() {
-    if (uzak) return uzak.lobi({ t: 'yeniden' });
+    // false: pencereyi yeni oyunun ilk paketi kapatır
+    if (uzak) {
+      uzak.lobi({ t: 'yeniden' });
+      return false;
+    }
     tahtaSifirla();
     baglanti.basla();
   }

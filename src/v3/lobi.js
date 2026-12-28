@@ -1,6 +1,8 @@
 // Giriş ve bekleme ekranı: ad, oda kur / katıl, karakter seç, başlat.
 // Başkalarının yazdığı adlar yalnız textContent ile çizilir.
 
+import { linktekiKod } from './baglanti.js';
+
 function el(tip, sinif, metin) {
   const n = document.createElement(tip);
   if (sinif) n.className = sinif;
@@ -29,11 +31,14 @@ function pencere(id, baslik) {
   return { ortu, govde };
 }
 
-// Bağlantı bittiğinde: oyun ekranını kapatan uyarı
-export function uyariGoster(metin) {
-  document.getElementById('uyari')?.remove();
-  const { govde } = pencere('uyari', 'Bağlantı kapandı');
-  govde.append(el('div', 'lobi-not', metin), dugme('Sayfayı yenile', 'btn-ana', () => location.reload()));
+export const uyariKapat = () => document.getElementById('uyari')?.remove();
+
+// Bağlantı yokken oyun ekranını kapatan uyarı; kalıcıysa yenileme düğmesi çıkar
+export function uyariGoster(metin, kalici) {
+  uyariKapat();
+  const { govde } = pencere('uyari', kalici ? 'Bağlantı kapandı' : 'Bağlantı koptu');
+  govde.append(el('div', 'lobi-not', metin));
+  if (kalici) govde.append(dugme('Sayfayı yenile', 'btn-ana', () => location.reload()));
 }
 
 function alan(etiket, ozellikler, enter) {
@@ -55,14 +60,43 @@ export function lobiGoster({ baglanti, OY }) {
       baglanti.lobi(mesaj);
     };
 
-    const kur = () => yolla({ t: 'kur', ad: ad.girdi.value });
-    const katil = () => yolla({ t: 'katil', ad: ad.girdi.value, kod: kod.girdi.value });
+    // Odaya giriş isteğinin cevabı beklenirken ikinci istek yollanmaz
+    let bekliyor = false;
+    function beklet(evet) {
+      bekliyor = evet;
+      for (const d of girisDugmeleri) d.disabled = evet;
+    }
+    function gir(gonder) {
+      if (bekliyor) return;
+      hata.textContent = '';
+      beklet(true);
+      if (!gonder()) beklet(false);
+    }
+
+    const kur = () => gir(() => baglanti.lobi({ t: 'kur', ad: ad.girdi.value }));
+    const katil = () => gir(() => baglanti.lobi({ t: 'katil', ad: ad.girdi.value, kod: kod.girdi.value }));
     const ad = alan('Adın', { maxLength: 16 }, () => (kod.girdi.value.trim() ? katil() : kur()));
     const kod = alan('Oda kodu', { maxLength: 5 }, katil);
     kod.girdi.style.textTransform = 'uppercase';
 
+    // Bu tarayıcıda o odada koltuk kaydı varsa: sekmeyi kapatan yerine dönebilir
+    const yazilanKod = () => kod.girdi.value.trim().toUpperCase();
+    const donDugmesi = dugme('Yerine dön', 'btn-ana', () => gir(() => baglanti.yerineDon(yazilanKod())));
+    const donGoster = () => { donDugmesi.hidden = !baglanti.kayitliAnahtar(yazilanKod()); };
+    const linkKodu = () => {
+      if (linktekiKod()) kod.girdi.value = linktekiKod();
+      donGoster();
+    };
+    kod.girdi.addEventListener('input', donGoster);
+    addEventListener('hashchange', linkKodu);
+
+    const kurDugmesi = dugme('Oda kur', 'btn-ana', kur);
+    const katilDugmesi = dugme('Koda katıl', 'btn-ikincil', katil);
+    const girisDugmeleri = [kurDugmesi, katilDugmesi, donDugmesi];
+
     const giris = el('div', 'lobi-bolum');
-    giris.append(ad.sar, dugme('Oda kur', 'btn-ana', kur), kod.sar, dugme('Koda katıl', 'btn-ikincil', katil));
+    giris.append(ad.sar, kurDugmesi, kod.sar, katilDugmesi, donDugmesi);
+    linkKodu();
 
     const bekleme = el('div', 'lobi-bolum');
     bekleme.hidden = true;
@@ -81,6 +115,11 @@ export function lobiGoster({ baglanti, OY }) {
 
     govde.append(giris, bekleme, hata);
     ad.girdi.focus();
+    hata.textContent = baglanti.not;
+    if (baglanti.donuluyor) {
+      beklet(true);
+      hata.textContent = 'Odaya dönülüyor...';
+    }
 
     function ciz(oda) {
       giris.hidden = true;
@@ -111,8 +150,14 @@ export function lobiGoster({ baglanti, OY }) {
       if (!ortu.isConnected) return;
       if (!oda.basladi) return ciz(oda);
       ortu.remove();
+      removeEventListener('hashchange', linkKodu);
       basladi();
     });
-    baglanti.hataDinle((metin) => { hata.textContent = metin; });
+    baglanti.hataDinle((metin) => {
+      beklet(false);
+      donGoster();
+      hata.textContent = metin;
+    });
+    baglanti.kopmaDinle(() => beklet(false));
   });
 }

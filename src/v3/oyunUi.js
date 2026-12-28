@@ -972,9 +972,9 @@ export function oyunUiKur({ OY = [] } = {}) {
     const tekrarBtn = el('button', 'btn-ana', 'Yeni Oyun');
     tekrarBtn.type = 'button';
     tekrarBtn.addEventListener('click', () => {
-      zaferKapat();
-      if (typeof tekrarCb === 'function') tekrarCb();
-      else location.reload();
+      if (typeof tekrarCb !== 'function') location.reload();
+      else if (tekrarCb() === false) tekrarBtn.disabled = true;
+      else zaferKapat();
     });
     govde.append(tekrarBtn);
 
