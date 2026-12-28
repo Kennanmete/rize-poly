@@ -1,0 +1,162 @@
+// İnternete açık sunucu: /ws yolunda oda mesajları, diğer yollarda dist/
+
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { odaYoneticisi } from './oda.js';
+
+const EN_FAZLA_BAYT = 4096;
+const EN_FAZLA_MESAJ = 50; // bir saniyede
+const PING_MS = 30000;
+const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+
+const TURLER = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
+// Oda süreleri: hata süreci düşürmesin, bekleyen süre kapanışı engellemesin
+const zaman = {
+  setTimeout: (fn, ms) => setTimeout(() => {
+    try { fn(); } catch (e) { console.error(e); }
+  }, ms).unref(),
+  clearTimeout,
+  Date,
+};
+
+// İstek yolunun kök içindeki karşılığı; dışarı çıkıyorsa ya da bozuksa null
+function dosyaYolu(kok, url) {
+  let yol;
+  try { yol = decodeURIComponent(url.split('?')[0]); } catch { return null; }
+  if (yol.includes('\0')) return null;
+  const tam = resolve(join(kok, yol.endsWith('/') ? `${yol}index.html` : yol));
+  return tam.startsWith(kok + sep) ? tam : null;
+}
+
+async function dosyaSun(kok, istek, yanit) {
+  if (istek.method !== 'GET' && istek.method !== 'HEAD') return yanit.writeHead(405, { allow: 'GET, HEAD' }).end();
+  const tam = dosyaYolu(kok, istek.url);
+  const bilgi = tam && await stat(tam).catch(() => null);
+  if (!bilgi?.isFile()) return yanit.writeHead(404).end();
+  yanit.writeHead(200, {
+    'content-type': TURLER[extname(tam).toLowerCase()] ?? 'application/octet-stream',
+    'content-length': bilgi.size,
+    'x-content-type-options': 'nosniff',
+  });
+  if (istek.method === 'HEAD') return yanit.end();
+  pipeline(createReadStream(tam), yanit, () => {}); // hata iki akışı da kapatır
+}
+
+function soketiBagla(yonetici, ws) {
+  const baglanti = yonetici.baglan(
+    (mesaj) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(mesaj)); },
+    () => ws.close(),
+  );
+  const anlar = []; // son bir saniyedeki mesajlar
+  let kesildi = false;
+  const koptu = () => {
+    try { baglanti.koptu(); } catch (e) { console.error(e); }
+  };
+  // Ping çerçeveleri de sayılır
+  const sinirAsildi = () => {
+    if (kesildi) return true;
+    const simdi = performance.now();
+    anlar.push(simdi);
+    while (simdi - anlar[0] >= 1000) anlar.shift();
+    if (anlar.length <= EN_FAZLA_MESAJ) return false;
+    kesildi = true;
+    ws.close(1008, 'Çok fazla mesaj');
+    koptu();
+    return true;
+  };
+
+  ws.canli = true;
+  ws.on('pong', () => { ws.canli = true; });
+  ws.on('ping', sinirAsildi);
+  ws.on('message', (veri) => {
+    if (sinirAsildi()) return;
+    try {
+      let mesaj = null;
+      try { mesaj = JSON.parse(veri.toString()); } catch { /* oda 'Geçersiz istek' der */ }
+      baglanti.mesaj(mesaj);
+    } catch (e) {
+      console.error(e);
+    }
+  });
+  ws.on('error', () => {}); // ws bağlantıyı kendisi kapatır
+  ws.on('close', koptu);
+}
+
+// 'dist' ve 'pingMs' yalnız testler içindir
+export async function baslat({ port = process.env.PORT ?? 5299, dist = DIST, pingMs = PING_MS } = {}) {
+  const kok = resolve(dist);
+  const yonetici = odaYoneticisi({ zaman });
+  const sunucu = createServer((istek, yanit) => {
+    dosyaSun(kok, istek, yanit).catch((e) => {
+      console.error(e);
+      yanit.destroy();
+    });
+  });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: EN_FAZLA_BAYT });
+
+  sunucu.on('upgrade', (istek, soket, bas) => {
+    soket.on('error', () => soket.destroy());
+    if (istek.url.split('?')[0] !== '/ws') return soket.destroy();
+    wss.handleUpgrade(istek, soket, bas, (ws) => soketiBagla(yonetici, ws));
+  });
+
+  await new Promise((tamam, olmadi) => {
+    sunucu.once('error', olmadi);
+    sunucu.listen(Number(port), () => {
+      sunucu.off('error', olmadi);
+      tamam();
+    });
+  });
+  sunucu.on('error', (e) => console.error(e));
+
+  // Pong dönmeyen bağlantı ölüdür; kapanınca koptu() çağrılır
+  const yoklama = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.canli) ws.terminate();
+      else {
+        ws.canli = false;
+        ws.ping();
+      }
+    }
+  }, pingMs);
+
+  return {
+    port: sunucu.address().port,
+    kapat() {
+      clearInterval(yoklama);
+      for (const ws of wss.clients) ws.terminate();
+      sunucu.closeAllConnections();
+      return new Promise((tamam) => sunucu.close(() => tamam()));
+    },
+  };
+}
+
+if (import.meta.main) {
+  const { port } = await baslat();
+  console.log(`Sunucu hazır: http://localhost:${port}`);
+}
