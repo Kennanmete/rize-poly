@@ -197,7 +197,7 @@ export function oyunAkisiKur({
     },
     get mesgul() {
       // Oynatma sürerken ve zar atışı dışındaki kararlarda tahta ipuçları kapalı
-      return sirada > 0 || Boolean(bekleyen && bekleyen.tip !== 'zar' && bekleyen.tip !== 'ucus');
+      return sirada > 0 || Boolean(bekleyen && baglanti.benimMi(bekleyen.oyuncuId) && bekleyen.tip !== 'zar' && bekleyen.tip !== 'ucus');
     },
     get secimModu() {
       return karar.secimModu;

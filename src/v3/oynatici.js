@@ -33,7 +33,7 @@ export function oynaticiKur({
   let oturumNo = 0;
   let hizCarpan = 1;
   let sonCift = false; // sıradaki 'tur' aynı oyuncuya gelirse ekstra tur yazısı için
-  let sonTur = null;
+  let sonTur = null;  // null: oyunun ilk turu henüz oynatılmadı (iptal sıfırlar)
 
   // Aktif animasyon durumları
   let at = null;      // zar: { coz }
@@ -79,10 +79,11 @@ export function oynaticiKur({
     });
   }
 
-  function hudYenile() {
+  // ucustanVazgecen: ekranda uçuş rozeti gizlenecek oyuncu (ayna değişmez)
+  function hudYenile(ucustanVazgecen) {
     const gorunum = motor.oyuncular.map((o) => ({
       ...o,
-      ucusHazir: o.ucakHazir,
+      ucusHazir: o.ucakHazir && o.id !== ucustanVazgecen,
       mulkSayisi: motor.oyuncuMulkleri(o.id).length,
     }));
     const mulkSayilari = gorunum.map((o) => o.mulkSayisi);
@@ -316,6 +317,7 @@ export function oynaticiKur({
     let sans = null;    // bu listede çekilen kart
     let kiraOdeyen = null;
     let kartBekle = false; // yer değiştirmeyen şans kartından sonra kısa bekleme
+    let inen = null;    // bu listede yürüyen/uçan oyuncu
 
     for (let i = 0; i < olaylar.length; i++) {
       if (no !== oturumNo) return;
@@ -353,6 +355,7 @@ export function oynaticiKur({
             p.at = e.nereden;
             kareHizala(p.at);
           }
+          inen = e.oyuncuId;
           const odul = odulAl(olaylar, i, e.oyuncuId);
           await adimYurut(e.oyuncuId, e.adim, {
             baslangicBekle: zar ? (zar.ormanModu ? 1.05 : 1.15) : 0,
@@ -372,6 +375,7 @@ export function oynaticiKur({
         }
 
         case 'ucus': {
+          inen = e.oyuncuId;
           o.ucakHazir = false;
           o.konum = e.hedef;
           if (!sans) {
@@ -399,6 +403,7 @@ export function oynaticiKur({
 
           if (e.sebep === 'vergi') {
             ses?.para?.(false);
+            while (olaylar[i + 1]?.tip === 'satis' || olaylar[i + 1]?.tip === 'iflas') satisUygula(olaylar[++i]);
             tazele();
             yerYaz(`${o.ad} ${paraBicimle(-e.tutar)} vergi ödedi.`);
             await bekle(750);
@@ -413,7 +418,8 @@ export function oynaticiKur({
             } else {
               const odeyen = motor.oyuncuGetir(kiraOdeyen);
               const iflas = olaylar.some((x) => x.tip === 'iflas' && x.oyuncuId === kiraOdeyen);
-              ses?.para?.(e.oyuncuId === 0);
+              // Tek ekranda herkes 'benim': bugünkü ses (Fadime'nin kirası) korunur
+              ses?.para?.(benimMi(e.oyuncuId) && (!benimMi(kiraOdeyen) || e.oyuncuId === 0));
               yerYaz(
                 iflas
                   ? `${odeyen.ad} kirayı ödeyemeyip iflas etti!`
@@ -439,15 +445,23 @@ export function oynaticiKur({
           tazele();
           break;
 
-        case 'iflas':
+        case 'iflas': {
           satisUygula(e);
           tazele();
-          if (zar?.ormanModu) {
+          // Hiç kira ödeyemeden iflas: para olayı gelmez, sahibi inilen kareden okunur
+          const sahip = inen === e.oyuncuId && kiraOdeyen === null ? motor.mulkGetir(o.konum)?.sahip : null;
+          if (sahip !== null && sahip !== undefined && sahip !== e.oyuncuId) {
+            const sahipAd = OY[sahip].ad;
+            yerYaz(`${o.ad} kirayı ödeyemeyip iflas etti!`);
+            ui.gunlukEkle(`${o.ad} iflas etti! (${sahipAd})`, '#e8604b');
+            await bekle(650);
+          } else if (zar?.ormanModu) {
             yerYaz(`${o.ad} çıkış ücretini ödeyemeyip iflas etti!`);
             await bekle(900);
             zarTablo.kapat();
           }
           break;
+        }
 
         case 'yapi': {
           const { kareId, seviye, islem, bedel, eskiSahip } = e;
@@ -567,8 +581,10 @@ export function oynaticiKur({
           break;
 
         case 'tur': {
-          // Oyunun ilk turunda bekleme yok
-          if (i > 0) {
+          // Oyunun ilk turunda bekleme yok; ayna önceki oyundan kalmış olabilir, önce yüklenir
+          if (sonTur === null) {
+            motor.durumYukle(durum);
+          } else {
             tazele();
             if (kartBekle) await bekle(550);
             if (sonCift && e.oyuncuId === sonTur) yerYaz(`${o.ad} çift attı! Ekstra tur!`);
@@ -580,7 +596,7 @@ export function oynaticiKur({
           aktifYap(e.oyuncuId);
           tazele();
           const konum = motor.oyuncuGetir(e.oyuncuId).konum;
-          yerYaz(`${o.ad}: ${kareAd(konum)}`);
+          yerYaz(`${motor.oyuncuGetir(e.oyuncuId).ad}: ${kareAd(konum)}`);
           odakla?.(konum);
           break;
         }

@@ -191,8 +191,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
         if (secimModu?.tip !== 'havalimani') return;
         secimModu = null;
         // Uçuştan vazgeçildi: zar düğmesiyle (güç dahil) normal atış yapılır
-        o.ucakHazir = false;
-        hudYenile();
+        hudYenile(oyuncuId); // yalnız ekrandaki rozet kalkar, ayna değişmez
         yerYaz(`${o.ad}: ${kareAd(o.konum)}`);
         zarGonder = (guc) => yolla('zar', guc);
         zarButonAyarla(true, 'Zar at');
