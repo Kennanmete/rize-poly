@@ -158,7 +158,7 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
     piyonNokta,
     kareEkranNokta,
     tumu,
-    odakla: (lx, lz, sure) => kamOdak.odakla(lx, lz, sure),
+    odakla: (kareId) => { const k = kare(kareId); kamOdak.odakla(k.x, k.z); },
     kirTetikle: (n = 4) => { kir = Math.max(kir, n); },
     ses,
   });
