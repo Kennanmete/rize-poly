@@ -1324,28 +1324,21 @@ export function tahtaKur({ masa, M, plane, ekle }) {
   vurgu.visible = false;
   masa.add(vurgu);
 
-  // 4b. Business Tour Tarzi Secim Spotu (Festival / Elektrik Kesintisi: secilebilir kareler yukari kalkar + parlar, digerleri kararir!)
+  // 4b. Business Tour Tarzi Secim Spotu (parlama/patlama yok: temiz yukari kalkma + net dis cerceve + uyumlu karartma)
   let secimHedefSet = null;
   let secimSpotZaman = 0;
   let secimSpotGuc = 0; // 0..1 yumusak gecis
   const spotNormalRenk = new THREE.Color('#ffffff');
-  const spotSonukRenk = new THREE.Color('#343c42');
-  const spotParlakRenk = new THREE.Color('#fff9ea');
+  const spotSonukRenk = new THREE.Color('#4a545c');
+  const spotPirincNormal = new THREE.Color('#947a4c');
+  const spotPirincSonuk = new THREE.Color('#3d382c');
   const spotCerceveGrup = new THREE.Group();
   spotCerceveGrup.visible = false;
   masa.add(spotCerceveGrup);
   const spotRimMat = new THREE.MeshBasicMaterial({
-    color: '#ffd45c',
+    color: '#e8b94f',
     transparent: true,
     opacity: 0.92,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const spotWashMat = new THREE.MeshBasicMaterial({
-    color: '#ffd45c',
-    transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
   const spotCerceveler = new Map();
@@ -1357,17 +1350,14 @@ export function tahtaKur({ masa, M, plane, ekle }) {
       spotCerceveGrup.visible = false;
       return;
     }
-    spotRimMat.color.set(renk || '#ffd45c');
-    spotWashMat.color.set(renk || '#ffd45c');
+    spotRimMat.color.set(renk || '#e8b94f');
     for (const id of hedefSet) {
       const k = kare(id);
       if (!k) continue;
       const g = new THREE.Group();
       const w = k.kose ? D : T;
-      g.add(
-        makeRingMesh(w, D, 0.068, 0.015, spotRimMat, 0.014),
-        makeWashMesh(w, D, 0.072, spotWashMat, 0.010)
-      );
+      // Sadece keskin dis cerceve — yazi ustune yikama/parlama bindirilmez!
+      g.add(makeRingMesh(w, D, 0.058, 0.012, spotRimMat, 0.012));
       g.position.set(k.x, 0.022, k.z);
       g.rotation.y = k.r * (PI / 2);
       spotCerceveGrup.add(g);
@@ -1736,9 +1726,10 @@ export function tahtaKur({ masa, M, plane, ekle }) {
       secimSpotGuc += (hedefGuc - secimSpotGuc) * gecisHiz;
       if (hedefGuc === 0 && secimSpotGuc < 0.004) secimSpotGuc = 0;
 
-      const nabiz = 0.5 + 0.5 * Math.sin(secimSpotZaman * 4.2);
-      spotRimMat.opacity = (0.68 + 0.30 * nabiz) * secimSpotGuc;
-      spotWashMat.opacity = (0.12 + 0.12 * nabiz) * secimSpotGuc;
+      const nabiz = 0.5 + 0.5 * Math.sin(secimSpotZaman * 3.8);
+      spotRimMat.opacity = (0.72 + 0.24 * nabiz) * secimSpotGuc;
+      // Pirinc dis cerceve ve kare bolmelerini de uyumlu karart (cizgi cizgi parlamasin!)
+      pirincMat.color.copy(spotPirincNormal).lerp(spotPirincSonuk, secimSpotGuc);
 
       for (let i = 0; i < kareMesh.length; i++) {
         const mesh = kareMesh[i];
@@ -1752,15 +1743,16 @@ export function tahtaKur({ masa, M, plane, ekle }) {
 
         if (secimSpotGuc === 0) {
           mat.color.copy(spotNormalRenk);
-          mat.emissiveIntensity = 0.2;
+          mat.emissiveIntensity = 0.16;
         } else if (secilebilir) {
-          mat.color.copy(spotNormalRenk).lerp(spotParlakRenk, secimSpotGuc);
-          mat.emissiveIntensity = 0.2 + (0.24 + 0.10 * nabiz) * secimSpotGuc;
+          // Yazi asla patlamasin: normal dogal aydinlik + sadece yukari kalkma & dis cerceve!
+          mat.color.copy(spotNormalRenk);
+          mat.emissiveIntensity = 0.17;
           const cer = spotCerceveler.get(i);
           if (cer) cer.position.y = mesh.position.y;
         } else {
           mat.color.copy(spotNormalRenk).lerp(spotSonukRenk, secimSpotGuc);
-          mat.emissiveIntensity = 0.2 * (1 - 0.9 * secimSpotGuc);
+          mat.emissiveIntensity = 0.16 * (1 - 0.85 * secimSpotGuc);
         }
       }
     }
