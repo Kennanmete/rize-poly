@@ -103,9 +103,9 @@ export function kotoYuzu(head, texture, px, faceCfg = null, drawnTexture = null)
     shader.fragmentShader =
       'uniform float kotoBlink;\nuniform float kotoTalk;\nuniform float kotoBrow;\nuniform float kotoSmile;\nuniform float kotoTime;\nuniform float kotoStyle;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `
-      // Gövdeyle birebir aynı piksel ızgarasına kilitle (pürüzsüz HD vektör sticker hissini tamamen yok eder!)
+      // Çizim kafa (kotoStyle >= 1.5) tam netlikte kalır; pikselizasyon sadece Seçenek 2 (Foto+Shader) modunda çalışır!
       vec2 baseUv = vMapUv;
-      if (kotoStyle > 0.5) {
+      if (kotoStyle > 0.5 && kotoStyle < 1.5) {
         vec2 gSz = vec2(${glf(pixW)}, ${glf(pixH)});
         baseUv = (floor(vMapUv * gSz) + 0.5) / gSz;
       }
@@ -113,37 +113,15 @@ export function kotoYuzu(head, texture, px, faceCfg = null, drawnTexture = null)
       vec2 baseP = vec2(baseUv.x, 1. - baseUv.y) * vec2(${glf(cfg.w)}, ${glf(cfg.h)});
       vec2 animUv = baseUv;
 
-      // 1) Rize rüzgarında NET GÖRÜNEN dalgalanan saç uçları
-      float hairMask = smoothstep(${glf(cfg.hairEndY)}, ${glf(cfg.hairEndY * 0.15)}, baseP.y);
+      // 1) Rize rüzgarında sadece saç uçlarında hafif dalgalanma (gözlere/kaşlara asla değmez)
+      float hairMask = smoothstep(${glf(cfg.hairEndY * 0.92)}, ${glf(cfg.hairEndY * 0.16)}, baseP.y);
       if (hairMask > 0.001) {
-        float w1 = sin(kotoTime * 2.85 + baseP.x * ${glf(0.015 / scaleX)} + ${glf(phaseSeed)});
-        float w2 = sin(kotoTime * 4.70 - baseP.y * ${glf(0.020 / scaleY)} + ${glf(phaseSeed * 1.7)});
-        float swayX = (w1 * 0.68 + w2 * 0.32) * ${glf(15.5 * scaleX)} * hairMask;
-        float swayY = sin(kotoTime * 3.45 + baseP.x * ${glf(0.018 / scaleX)}) * ${glf(6.0 * scaleY)} * hairMask;
+        float w1 = sin(kotoTime * 2.55 + baseP.x * ${glf(0.015 / scaleX)} + ${glf(phaseSeed)});
+        float w2 = sin(kotoTime * 4.20 - baseP.y * ${glf(0.020 / scaleY)} + ${glf(phaseSeed * 1.7)});
+        float swayX = (w1 * 0.68 + w2 * 0.32) * ${glf(7.5 * scaleX)} * hairMask;
+        float swayY = sin(kotoTime * 3.15 + baseP.x * ${glf(0.018 / scaleX)}) * ${glf(2.6 * scaleY)} * hairMask;
         animUv.x -= swayX / ${glf(cfg.w)};
         animUv.y += swayY / ${glf(cfg.h)};
-      }
-
-      // 2) NET GÖRÜNEN kaş kalkma / çatılma ifadesi
-      if (abs(kotoBrow) > 0.005) {
-        float bDxL = (baseP.x - ${glf(cfg.dxL)}) / ${glf(cfg.eyeRx * 1.25)};
-        float bDxR = (baseP.x - ${glf(cfg.dxR)}) / ${glf(cfg.eyeRx * 1.25)};
-        float bDy  = (baseP.y - ${glf(cfg.browY)}) / ${glf(cfg.browRy * 1.55)};
-        float bMask = max(exp(-(bDxL * bDxL + bDy * bDy) * 1.45), exp(-(bDxR * bDxR + bDy * bDy) * 1.45));
-        // UV.y küçüldükçe ekranda kaş belirgin biçimde YUKARI kalkar!
-        animUv.y -= (kotoBrow * ${glf(32.0 * scaleY)} * bMask) / ${glf(cfg.h)};
-      }
-
-      // 3) Canlı ağız / tebessüm kıpırtısı
-      if (abs(kotoSmile) > 0.005) {
-        float sDx = (baseP.x - ${glf(cfg.mouthX)}) / ${glf(cfg.mouthRx * 1.30)};
-        float sDy = (baseP.y - ${glf(cfg.mouthY)}) / ${glf(44.0 * scaleY)};
-        float sR2 = sDx * sDx + sDy * sDy;
-        if (sR2 < 2.4) {
-          float sEnv = exp(-sR2 * 1.65);
-          float cornerLift = (0.30 + 0.70 * clamp(abs(sDx), 0.0, 1.0)) * kotoSmile * ${glf(14.5 * scaleY)} * sEnv;
-          animUv.y -= cornerLift / ${glf(cfg.h)};
-        }
       }
 
       animUv = clamp(animUv, vec2(0.001), vec2(0.999));
@@ -171,13 +149,8 @@ export function kotoYuzu(head, texture, px, faceCfg = null, drawnTexture = null)
         blended = mix(blended, vec3(0.11, 0.08, 0.07), isEdge * 0.88);
         sampledDiffuseColor.rgb = blended;
       } else if (kotoStyle >= 1.5) {
-        // Seçenek 1 (Varsayılan): Piksel-Izgaralı Çizim Kafa — gövdedeki piyon.png'nin renk basamaklaması
-        // ve sıcak ten tonuyla birebir kaynaşır!
+        // Seçenek 1 (Varsayılan): Tam net çizim kafa (sıfır pikselleştirme!) — sadece kontrast ve doygunluğu yumuşat
         vec3 c = sampledDiffuseColor.rgb;
-        // Hafif piksel-art renk basamaklaması (gövdedeki piksel gölgelendirme diliyle tam uyum)
-        vec3 qCol = floor(c * 13.0 + 0.5) / 13.0;
-        c = mix(c, qCol, 0.48);
-        // Aşırı kontrastı koyu saçları grileştirmeden yumuşat
         c = mix(vec3(0.24), c, 0.90);
         float lum = dot(c, vec3(0.299, 0.587, 0.114));
         c = mix(vec3(lum), c, 0.88);
@@ -214,8 +187,6 @@ export function kotoYuzu(head, texture, px, faceCfg = null, drawnTexture = null)
             texture2D(map, vec2(sampleUv.x + 0.016, sv)).rgb
           ) * (1.0 / 3.0);
           if (kotoStyle >= 1.5) {
-            vec3 qS = floor(skinRaw * 13.0 + 0.5) / 13.0;
-            skinRaw = mix(skinRaw, qS, 0.48);
             skinRaw = mix(vec3(0.24), skinRaw, 0.90);
             float sl = dot(skinRaw, vec3(0.299, 0.587, 0.114));
             skinRaw = clamp(mix(vec3(sl), skinRaw, 0.88), 0.0, 1.0);
