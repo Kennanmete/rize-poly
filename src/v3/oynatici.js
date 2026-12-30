@@ -428,7 +428,7 @@ export function oynaticiKur({
             o.ormanTur = durum.oyuncular[e.oyuncuId].ormanTur;
             tazele();
             yerYaz(`${o.ad} aynı çift atamadı (${e.d1} + ${e.d2} = ${zarToplam}) · ${o.ormanTur} tur kaldı`);
-            await bekle(1580);
+            await bekle(950);
             zarTablo.kapat();
           } else {
             yerYaz(`${o.ad} ${zarToplam} attı! (${e.d1} + ${e.d2}${e.cift ? ' · ÇİFT!' : ''})`);
@@ -445,8 +445,8 @@ export function oynaticiKur({
           inen = e.oyuncuId;
           const odul = odulAl(olaylar, i, e.oyuncuId);
           await adimYurut(e.oyuncuId, e.adim, {
-            // Zar tablosu orijinal 0.58sn'de olusur + 1.00sn net okuma beklemesi = 1.58sn sonra yuruyus baslar
-            baslangicBekle: zar ? 1.58 : 0,
+            // Zar tablosu 0.58sn'de tam geldigi anda piyon hemen yurumeye baslar (ek gecikme yok)
+            baslangicBekle: zar ? 0.58 : 0,
             geriSay: Boolean(zar),
             gecisOdulu: odul?.sebep === 'gecis' ? odul.tutar : 0,
           });
