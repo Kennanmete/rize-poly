@@ -183,8 +183,8 @@ export function kotoIskeleti(material, width, height, faceTexture, poseGroups = 
       if (tepki && time < tepki.until && groups[tepki.name]?.length) {
         activeGroup = tepki.name;
         const elapsed = Math.max(0, time - tepki.start);
-        // Gerçekçi tempo: klavye ~3.8 fps (hızlı katip A4Tech yazışı!), tesbih ~1.5 fps, telefon ~0.92 fps
-        const fps = activeGroup === 'klavye' ? 3.8 : (activeGroup === 'tesbih' ? 1.5 : 0.92);
+        // Gerçekçi tempo: klavye ~3.8 fps, konus (el-kol jesti) ~2.1 fps, tesbih ~1.5 fps, telefon ~0.92 fps
+        const fps = activeGroup === 'klavye' ? 3.8 : (activeGroup === 'konus' ? 2.1 : (activeGroup === 'tesbih' ? 1.5 : 0.92));
         const raw = elapsed * fps;
         activeFrame = Math.floor(raw) % groups[activeGroup].length;
         activePhase = raw - Math.floor(raw);
@@ -196,8 +196,8 @@ export function kotoIskeleti(material, width, height, faceTexture, poseGroups = 
           const pick = groups[wanted]?.length ? wanted : groupKeys[0];
           if (pick && groups[pick]?.length) {
             activeGroup = pick;
-            if (pick === 'klavye') {
-              const raw = time * 3.8;
+            if (pick === 'klavye' || pick === 'konus') {
+              const raw = time * (pick === 'klavye' ? 3.8 : 2.1);
               activeFrame = Math.floor(raw) % groups[pick].length;
               activePhase = raw - Math.floor(raw);
             } else {
@@ -227,6 +227,17 @@ export function kotoIskeleti(material, width, height, faceTexture, poseGroups = 
           nod: drawing.nod + 0.085 * activeEnv,
           look: Math.sin(time * 2.2) * 0.22 * activeEnv,
           touch: 0,
+        };
+      } else if (activeGroup === 'konus') {
+        // Kendi kendine boş boş konuşma: hararetli kafa sallama + sağa sola bakınma + ritmik hece ağız hareketi!
+        const hece = Math.max(0, Math.sin(time * 16.5) * 0.65 + Math.sin(time * 9.3 + 0.8) * 0.35);
+        const durak = 0.55 + 0.45 * Math.sin(time * 2.7);
+        headDraw = {
+          ...drawing,
+          nod: drawing.nod + Math.sin(time * 6.4) * 0.048 * activeEnv,
+          look: Math.sin(time * 2.6) * 0.85 * activeEnv,
+          touch: Math.sin(time * 3.5) * 1.45 * activeEnv,
+          talk: Math.min(1, hece * durak * 1.25) * activeEnv,
         };
       } else if (activeGroup === 'tesbih') {
         headDraw = { ...drawing, touch: 0 };

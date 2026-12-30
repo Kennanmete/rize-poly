@@ -398,6 +398,7 @@ export function devPanelKur({
       ['📿 Koto Tesbih', () => { rigBul('koto')?.tepkiVer?.('tesbih', 4.0); kirTetikle?.(4); }, 'vurgu'],
       ['📱 Koto Telefon', () => { rigBul('koto')?.tepkiVer?.('telefon', 5.0); kirTetikle?.(4); }, 'vurgu'],
       ['⌨️ Anıl Klavye', () => { rigBul('anil')?.tepkiVer?.('klavye', 5.5); kirTetikle?.(4); }, 'vurgu'],
+      ['🗣️ Jokman Konuş', () => { rigBul('jokman')?.tepkiVer?.('konus', 5.5); kirTetikle?.(4); }, 'vurgu'],
       ['🎬 3D Teaser Sahnesi', () => { window.open('/teaser.html', '_blank'); }, 'vurgu'],
     ]);
 

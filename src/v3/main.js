@@ -37,7 +37,7 @@ const MASA_POS = V(.72, 1.28, .72);
 const masa = new THREE.Group(); masa.position.copy(MASA_POS); scene.add(masa);
 let kareMat = [], secimVurgu = () => {}, varisYak = () => {}, adimYak = () => {}, varisGuncelle = () => {}, varisKapat = () => {}, bina = null, kose = null, akis = null;
 
-const hdDoku = import.meta.glob('./{koto,anil}/*.png', { eager: true, import: 'default' });
+const hdDoku = import.meta.glob('./{koto,anil,jokman}/*.png', { eager: true, import: 'default' });
 const kotoDoku = hdDoku;
 const HD_AYAR = {
   koto: { poseCanvasW: 264, faceCfg: null },
@@ -51,6 +51,19 @@ const HD_AYAR = {
       topY: 410, botY: 446, skinOff: 10,
       jawStart: 855, jawEnd: 755,
       color: 0xd9bfa4,
+    },
+  },
+  jokman: {
+    poseCanvasW: 296,
+    timeOffset: 6.2,
+    neckRows: [[82, 59, 104, 59, 82], [87, 54, 110, 54, 87], [92, 49, 115, 49, 92]],
+    faceCfg: {
+      w: 640, h: 835, fw: 61.0, xOff: -1.6, yOff: 27.5, zOff: 7.4,
+      dxL: 210, dxR: 426, eyeRx: 62,
+      topY: 414, botY: 448, skinOff: 10,
+      mouthX: 318, mouthY: 664, mouthRx: 66,
+      jawStart: 818, jawEnd: 725,
+      color: 0xdcc4a8,
     },
   },
 };

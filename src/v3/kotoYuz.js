@@ -15,6 +15,9 @@ const KOTO_YUZ_VARSAYILAN = {
   topY: 626,
   botY: 658,
   skinOff: 8,
+  mouthX: 0,
+  mouthY: 0,
+  mouthRx: 64,
   jawStart: 1260,
   jawEnd: 1130,
   color: 0xdcc6ae,
@@ -34,6 +37,7 @@ export function kotoYuzu(head, texture, px, faceCfg = null) {
   }
   g.computeVertexNormals();
   const blink = { value: 0 };
+  const talk = { value: 0 };
   const m = new THREE.MeshBasicMaterial({
     map: texture,
     alphaTest: 0.48,
@@ -42,12 +46,30 @@ export function kotoYuzu(head, texture, px, faceCfg = null) {
     color: cfg.color,
   });
   const glf = (v) => (Number.isInteger(v) ? `${v}.` : v.toFixed(1));
-  // Unique program cache key per character so Three.js NEVER shares Koto's compiled eye coords with Anıl!
-  const cacheKey = `kotoYuz_${cfg.w}_${cfg.h}_${cfg.dxL}_${cfg.dxR}_${cfg.topY}_${cfg.botY}`;
+  // Unique program cache key per character so Three.js NEVER shares eye/mouth coords across characters!
+  const cacheKey = `kotoYuz_${cfg.w}_${cfg.h}_${cfg.dxL}_${cfg.dxR}_${cfg.topY}_${cfg.botY}_${cfg.mouthY}`;
   m.customProgramCacheKey = () => cacheKey;
   m.onBeforeCompile = shader => {
     shader.uniforms.kotoBlink = blink;
-    shader.fragmentShader = 'uniform float kotoBlink;\n' + shader.fragmentShader.replace(
+    shader.uniforms.kotoTalk = talk;
+    const talkBlock = cfg.mouthY > 0 ? `
+      if (kotoTalk > 0.04) {
+        float mdx = abs(p.x - ${glf(cfg.mouthX)}) / ${glf(cfg.mouthRx)};
+        if (mdx < 1.0) {
+          float openH = (4.0 + 18.0 * clamp(kotoTalk, 0., 1.)) * max(0., 1. - mdx * mdx);
+          float mdy = abs(p.y - ${glf(cfg.mouthY)});
+          float mMask = (1. - smoothstep(openH - 3.2, openH + 1.8, mdy)) * (1. - smoothstep(0.82, 1.0, mdx)) * step(2.0, openH);
+          if (mMask > 0.005) {
+            float topLip = smoothstep(${glf(cfg.mouthY)} - openH, ${glf(cfg.mouthY)} - openH * 0.15, p.y);
+            float teethMask = (1. - topLip) * smoothstep(0.25, 0.75, kotoTalk) * (1. - smoothstep(0.45, 0.88, mdx));
+            vec3 cavityCol = mix(vec3(0.24, 0.08, 0.07), vec3(0.11, 0.03, 0.03), topLip) * diffuse * jawAO;
+            vec3 teethCol = vec3(0.82, 0.78, 0.72) * diffuse * jawAO;
+            vec3 mouthCol = mix(cavityCol, teethCol, teethMask * 0.72);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mouthCol, mMask * 0.94);
+          }
+        }
+      }` : '';
+    shader.fragmentShader = 'uniform float kotoBlink;\nuniform float kotoTalk;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>', `
       #include <map_fragment>
       vec2 p = vec2(vMapUv.x, 1. - vMapUv.y) * vec2(${glf(cfg.w)},${glf(cfg.h)});
@@ -81,11 +103,12 @@ export function kotoYuzu(head, texture, px, faceCfg = null) {
           vec3 lidCol = skin * (1.0 - 0.44 * lash);
           diffuseColor.rgb = mix(diffuseColor.rgb, lidCol, lidMask);
         }
-      }`);
+      }${talkBlock}`);
   };
   const face = new THREE.Mesh(g, m);
   face.name = 'KotoFace';
   face.userData.blinkUniform = blink;
+  face.userData.talkUniform = talk;
   face.castShadow = true;
   head.add(face);
 
@@ -98,5 +121,6 @@ export function kotoYuzu(head, texture, px, faceCfg = null) {
     head.quaternion.premultiply(turn.setFromAxisAngle(axis, -stance.yaw));
     head.position.y = neckY;
     blink.value = drawing.blink;
+    talk.value = drawing.talk ?? 0;
   };
 }

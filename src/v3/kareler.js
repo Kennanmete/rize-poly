@@ -45,6 +45,7 @@ export const KARAKTER_KATALOG = [
   { id: 'teyze', ad: 'Fadime', s: 'teyze', c: '#d8473c', portre: null, finisher: 'fadime' },
   { id: 'balikci', ad: 'Temel', s: 'balikci', c: '#e0a72e', portre: null, finisher: 'temel' },
   { id: 'anil', ad: 'Anıl', s: 'anil', c: '#4b9fd6', portre: null, finisher: 'anil' },
+  { id: 'jokman', ad: 'Jokman', s: 'jokman', c: '#e0a72e', portre: null, finisher: 'jokman' },
   { id: 'kemence', ad: 'Dursun', s: 'kemence', c: '#4b9fd6', portre: null, finisher: 'dursun' },
   { id: 'coban', ad: 'İdris', s: 'coban', c: '#62ad55', portre: null, finisher: 'idris' },
 ];
@@ -52,7 +53,7 @@ export const KARAKTER_KATALOG = [
 // Aktif 4 masa koltuğu (sira = karakter numarasi)
 export const OY = [
   KARAKTER_KATALOG[0], // Koto (yeşil)
-  KARAKTER_KATALOG[2], // Temel (sarı)
+  KARAKTER_KATALOG[4], // Jokman (sarı - uzun gri kaban + kendi kendine konuşma!)
   KARAKTER_KATALOG[3], // Anıl (mavi - lacivert takım elbise!)
   KARAKTER_KATALOG[1], // Fadime (kırmızı)
 ];
