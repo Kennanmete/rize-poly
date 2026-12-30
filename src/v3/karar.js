@@ -12,7 +12,7 @@ import {
   paraBicimle,
 } from './oyunMotoru.js';
 
-export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, adimYak, hudYenile, yerYaz, zarButonAyarla }) {
+export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, adimYak, secimHedefAyarla = null, hudYenile, yerYaz, zarButonAyarla }) {
   const KARE_SAYISI = KARELER.length;
   const kareAd = (i) => (KARELER[i]?.ad ?? '').replace(/\s+/g, ' ').trim();
 
@@ -262,9 +262,11 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     } else if (tip === 'festival') {
       yerYaz('Çay Festivali · Kira katlamak için kendi mülküne tıkla');
       secimModu = { tip: 'festival', oyuncuId, uygun: bekleyen.uygunMulkler, sec: (idx) => yolla(idx) };
+      secimHedefAyarla?.(bekleyen.uygunMulkler, '#ffd35c');
       ui.secimSeridiGoster('ÇAY FESTİVALİ · Kira katlamak için kendi mülküne tıkla', () => {
         if (secimModu?.tip !== 'festival') return;
         secimModu = null;
+        secimHedefAyarla?.(null);
         yolla(null);
       });
     } else if (tip === 'satinAl' || tip === 'yukselt') {
@@ -278,9 +280,11 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       zarButonAyarla(false, 'Kesinti');
       yerYaz('⚡ Fırtına Kesintisi · 2 tur kira alamayacak rakip mülke tıkla');
       secimModu = { tip: 'kesinti', oyuncuId, uygun: bekleyen.hedefler || [], sec: (idx) => yolla(idx) };
+      secimHedefAyarla?.(bekleyen.hedefler || [], '#66d9ff');
       ui.secimSeridiGoster('⚡ FIRTINA KESİNTİSİ · 2 tur kira alamayacak rakip mülke tıkla', () => {
         if (secimModu?.tip !== 'kesinti') return;
         secimModu = null;
+        secimHedefAyarla?.(null);
         yolla(null);
       });
     } else if (tip === 'takas') {
@@ -294,6 +298,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     zarGonder = null;
     if (secimModu) {
       secimModu = null;
+      secimHedefAyarla?.(null);
       ui.secimSeridiKapat();
     }
     if (acik) {
@@ -319,6 +324,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     if (!kareSecilebilirMi(idx)) return false;
     const { sec } = secimModu;
     secimModu = null;
+    secimHedefAyarla?.(null);
     ui.secimSeridiKapat();
     sec(idx);
     return true;

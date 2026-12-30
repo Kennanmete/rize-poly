@@ -27,6 +27,7 @@ export function devPanelKur({
   kareEkranNokta = null,
   varisYak,
   adimYak,
+  secimHedefAyarla = null,
   kotoStilAyarla,
   teaserAc,
   kirTetikle,
@@ -251,6 +252,17 @@ export function devPanelKur({
         if (!bina?.al?.(hedefKare)) bina?.kur?.(hedefKare, 0, 2, false, false);
         bina?.yik?.(hedefKare);
         ses?.zarCarp?.(0.95);
+        kirTetikle?.(10);
+      }],
+      ['🔦 Seçim Spotu', () => {
+        if (devPanelKur._spotAcik) {
+          devPanelKur._spotAcik = false;
+          secimHedefAyarla?.(null);
+        } else {
+          if (Object.keys(bina?.durum || {}).length < 3) bina?.ornekDagit?.();
+          devPanelKur._spotAcik = true;
+          secimHedefAyarla?.([1, 2, 3], '#ffd35c');
+        }
         kirTetikle?.(10);
       }],
     ];

@@ -18,6 +18,7 @@ export function oyunAkisiKur({
   varisKapat,
   adimYak,
   kareEtiketGuncelle = null,
+  secimHedefAyarla = null,
   kareHizala,
   piyonNokta,
   kareEkranNokta,
@@ -82,7 +83,7 @@ export function oyunAkisiKur({
   });
 
   const karar = kararKur({
-    motor, ui, OY, KARELER, bina, ses, kareEkranNokta, adimYak, yerYaz, zarButonAyarla,
+    motor, ui, OY, KARELER, bina, ses, kareEkranNokta, adimYak, secimHedefAyarla, yerYaz, zarButonAyarla,
     hudYenile: oynatici.hudYenile,
   });
 

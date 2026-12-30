@@ -1265,6 +1265,7 @@ export function tahtaKur({ masa, M, plane, ekle }) {
 
   // 3. 32 adet yuksek cozunurluklu, goz yormayan mat Business Tour tarzi kare
   const kareMat = [];
+  const kareMesh = [];
   const kareKanvas = new Map();
 
   KARELER.forEach((veri, i) => {
@@ -1304,12 +1305,13 @@ export function tahtaKur({ masa, M, plane, ekle }) {
     });
     kareMat.push(mat);
 
-    ekle(
+    const mesh = ekle(
       new THREE.PlaneGeometry(k.kose ? D : T, D),
       mat,
       k.x, 0.022, k.z,
       { rx: -PI / 2, ry: k.r * (PI / 2), grup: masa }
     );
+    kareMesh.push(mesh);
   });
 
   // Sahiplik, kira, ozel bolge (x2) ve cay festivali (x2..x5) degistiginde sadece alt seridi aninda yeniler
@@ -1366,6 +1368,73 @@ export function tahtaKur({ masa, M, plane, ekle }) {
   vurgu.visible = false;
   masa.add(vurgu);
 
+  // 4b. Business Tour Tarzi Secim Spotu (Festival / Elektrik Kesintisi: secilebilir kareler yukari kalkar + parlar, digerleri kararir!)
+  let secimHedefSet = null;
+  let secimSpotZaman = 0;
+  let secimSpotGuc = 0; // 0..1 yumusak gecis
+  const spotNormalRenk = new THREE.Color('#ffffff');
+  const spotSonukRenk = new THREE.Color('#343c42');
+  const spotParlakRenk = new THREE.Color('#fff9ea');
+  const spotCerceveGrup = new THREE.Group();
+  spotCerceveGrup.visible = false;
+  masa.add(spotCerceveGrup);
+  const spotRimMat = new THREE.MeshBasicMaterial({
+    color: '#ffd45c',
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const spotWashMat = new THREE.MeshBasicMaterial({
+    color: '#ffd45c',
+    transparent: true,
+    opacity: 0.16,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const spotCerceveler = new Map();
+
+  function spotCerceveYenile(hedefSet, renk) {
+    spotCerceveGrup.clear();
+    spotCerceveler.clear();
+    if (!hedefSet || hedefSet.size === 0) {
+      spotCerceveGrup.visible = false;
+      return;
+    }
+    spotRimMat.color.set(renk || '#ffd45c');
+    spotWashMat.color.set(renk || '#ffd45c');
+    for (const id of hedefSet) {
+      const k = kare(id);
+      if (!k) continue;
+      const g = new THREE.Group();
+      const w = k.kose ? D : T;
+      g.add(
+        makeRingMesh(w, D, 0.068, 0.015, spotRimMat, 0.014),
+        makeWashMesh(w, D, 0.072, spotWashMat, 0.010)
+      );
+      g.position.set(k.x, 0.022, k.z);
+      g.rotation.y = k.r * (PI / 2);
+      spotCerceveGrup.add(g);
+      spotCerceveler.set(id, g);
+    }
+    spotCerceveGrup.visible = true;
+  }
+
+  const secimHedefAyarla = (idler, renk = '#ffd45c') => {
+    if (!idler || (Array.isArray(idler) && idler.length === 0) || (idler instanceof Set && idler.size === 0)) {
+      secimHedefSet = null;
+      spotCerceveYenile(null);
+      return;
+    }
+    secimHedefSet = new Set(Array.from(idler, Number).filter((n) => Number.isInteger(n) && n >= 0 && n < KARELER.length));
+    if (secimHedefSet.size === 0) {
+      secimHedefSet = null;
+      spotCerceveYenile(null);
+      return;
+    }
+    spotCerceveYenile(secimHedefSet, renk);
+  };
+
   const secimVurgu = (i) => {
     if (typeof i !== 'number' || i < 0 || i >= KARELER.length) {
       vurgu.visible = false;
@@ -1373,7 +1442,8 @@ export function tahtaKur({ masa, M, plane, ekle }) {
     }
     const k = kare(i);
     vurgu.visible = true;
-    vurgu.position.set(k.x, 0, k.z);
+    const kaldir = secimHedefSet?.has(i) ? (kareMesh[i]?.position.y ?? 0.022) - 0.022 : 0;
+    vurgu.position.set(k.x, kaldir, k.z);
     vurgu.rotation.y = k.r * (PI / 2);
     koseCerceve.visible = !!k.kose;
     yanCerceve.visible = !k.kose;
@@ -1701,7 +1771,44 @@ export function tahtaKur({ masa, M, plane, ekle }) {
         slot.grup.visible = false;
       }
     }
+
+    // Secim spotu yumusak gecisi: secilebilir kareler yukari kalkip parlar, digerleri kararir
+    const hedefGuc = secimHedefSet ? 1 : 0;
+    if (secimSpotGuc > 0.001 || hedefGuc > 0) {
+      secimSpotZaman += step;
+      const gecisHiz = 1 - Math.exp(-step * 11.5);
+      secimSpotGuc += (hedefGuc - secimSpotGuc) * gecisHiz;
+      if (hedefGuc === 0 && secimSpotGuc < 0.004) secimSpotGuc = 0;
+
+      const nabiz = 0.5 + 0.5 * Math.sin(secimSpotZaman * 4.2);
+      spotRimMat.opacity = (0.68 + 0.30 * nabiz) * secimSpotGuc;
+      spotWashMat.opacity = (0.12 + 0.12 * nabiz) * secimSpotGuc;
+
+      for (let i = 0; i < kareMesh.length; i++) {
+        const mesh = kareMesh[i];
+        const mat = kareMat[i];
+        const secilebilir = Boolean(secimHedefSet?.has(i));
+        const hedefY = secilebilir
+          ? 0.022 + (0.145 + Math.sin(secimSpotZaman * 3.2 + i * 0.45) * 0.018) * secimSpotGuc
+          : 0.022;
+        mesh.position.y += (hedefY - mesh.position.y) * Math.min(1, step * 14);
+        if (secimSpotGuc === 0) mesh.position.y = 0.022;
+
+        if (secimSpotGuc === 0) {
+          mat.color.copy(spotNormalRenk);
+          mat.emissiveIntensity = 0.2;
+        } else if (secilebilir) {
+          mat.color.copy(spotNormalRenk).lerp(spotParlakRenk, secimSpotGuc);
+          mat.emissiveIntensity = 0.2 + (0.24 + 0.10 * nabiz) * secimSpotGuc;
+          const cer = spotCerceveler.get(i);
+          if (cer) cer.position.y = mesh.position.y;
+        } else {
+          mat.color.copy(spotNormalRenk).lerp(spotSonukRenk, secimSpotGuc);
+          mat.emissiveIntensity = 0.2 * (1 - 0.9 * secimSpotGuc);
+        }
+      }
+    }
   };
 
-  return { kareMat, secimVurgu, varisYak, adimYak, varisGuncelle, varisKapat, kareEtiketGuncelle };
+  return { kareMat, secimVurgu, secimHedefAyarla, varisYak, adimYak, varisGuncelle, varisKapat, kareEtiketGuncelle };
 }

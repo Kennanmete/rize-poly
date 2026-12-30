@@ -310,6 +310,11 @@ const hazir = Promise.all([
       y: (-v.y * 0.5 + 0.5) * innerHeight,
     };
   };
+  const secimHedefAyarla = (idler, renk = '#ffd35c') => {
+    tahta?.secimHedefAyarla?.(idler, renk);
+    bina?.secimHedefAyarla?.(idler);
+    kir = Math.max(kir, 8);
+  };
   akis = oyunAkisiKur({
     uzak,
     OY,
@@ -322,6 +327,7 @@ const hazir = Promise.all([
     varisKapat,
     adimYak,
     kareEtiketGuncelle: tahta?.kareEtiketGuncelle ?? null,
+    secimHedefAyarla,
     kareHizala,
     piyonNokta,
     kareEkranNokta,
@@ -344,7 +350,7 @@ const hazir = Promise.all([
     kirTetikle: (n = 4) => { kir = Math.max(kir, n); },
   });
   if (window.__d) { window.__d.bina = bina; window.__d.kose = kose; window.__d.akis = akis; window.__d.motor = akis.motor; window.__d.teaserAc = teaserAc; }
-  devPanelKur({ bina, zarFx, zarTablo, kareEkranNokta: kareFiyatEkranNokta, akis, P, OY, KARELER, piyonNokta, ses, havaiFisek, ozelEfekt, varisYak, adimYak, kirTetikle: (n = 4) => { kir = Math.max(kir, n); }, teaserAc });
+  devPanelKur({ bina, zarFx, zarTablo, kareEkranNokta: kareFiyatEkranNokta, akis, P, OY, KARELER, piyonNokta, ses, havaiFisek, ozelEfekt, varisYak, adimYak, secimHedefAyarla, kirTetikle: (n = 4) => { kir = Math.max(kir, n); }, teaserAc });
   if (new URLSearchParams(location.search).get('teaser') === '1') {
     setTimeout(teaserAc, 400);
   }

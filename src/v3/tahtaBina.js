@@ -64,6 +64,32 @@ export function binaSistemi({ masa, glb, M, OY }) {
   // Sahnenin dinamik gece/gunduz sicak pencere malzemesi
   const sicakMat = M?.sicak ?? new THREE.MeshBasicMaterial({ color: '#ffd080' });
 
+  // Secim spotu sirasinda secilemeyen evlerin opakligini dusuren yari-seffaf malzemeler
+  const catiSolukMat = OY.map((o) => new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0.0,
+    color: new THREE.Color(o.c).multiplyScalar(0.55),
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  }));
+  const detaySolukMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.0,
+    color: new THREE.Color('#6b747a'),
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const sicakSolukMat = new THREE.MeshBasicMaterial({
+    color: '#807050',
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+
   // 5 seviye sablonunu bir kez bul ve onbellekle
   const sablonBul = (ad) => {
     if (!kok) return null;
@@ -76,11 +102,11 @@ export function binaSistemi({ masa, glb, M, OY }) {
   };
   const sablonlar = MODEL_AD.map(sablonBul);
 
-  const matSec = (mat, sahip) => {
+  const matSec = (mat, sahip, soluk = false) => {
     const ad = (mat?.name || '').split('.')[0].replace(/^z:/, '');
-    if (ad === 'cati') return catiMat[sahip];
-    if (ad === 'sicak') return sicakMat;
-    return detayMat;
+    if (ad === 'cati') return soluk ? catiSolukMat[sahip] : catiMat[sahip];
+    if (ad === 'sicak') return soluk ? sicakSolukMat : sicakMat;
+    return soluk ? detaySolukMat : detayMat;
   };
 
   const durum = {};
@@ -92,6 +118,42 @@ export function binaSistemi({ masa, glb, M, OY }) {
   const kesintiKareler = new Set();
   const geciciRenk = new THREE.Color();
   let tekelZaman = 0;
+  let secimHedefSet = null;
+  let secimSpotZaman = 0;
+  let secimSpotGuc = 0;
+
+  function binaOpaklikUygula(id, grup) {
+    const soluk = Boolean(secimHedefSet && !secimHedefSet.has(id));
+    const sahip = grup.userData.sahip ?? 0;
+    if (grup.userData._soluk === soluk) return;
+    grup.userData._soluk = soluk;
+    grup.traverse((c) => {
+      if (!c.isMesh) return;
+      const kaynak = c.userData._matKaynak;
+      if (!kaynak) return;
+      c.material = Array.isArray(kaynak)
+        ? kaynak.map((ad) => matSec({ name: ad }, sahip, soluk))
+        : matSec({ name: kaynak }, sahip, soluk);
+      c.castShadow = !soluk && (Array.isArray(kaynak) ? !kaynak.every((a) => a === 'sicak') : kaynak !== 'sicak');
+    });
+    const serit = seritler.get(id);
+    if (serit?.material) {
+      serit.material.transparent = soluk;
+      serit.material.opacity = soluk ? 0.22 : 1.0;
+      serit.material.depthWrite = !soluk;
+      serit.material.needsUpdate = true;
+    }
+  }
+
+  function secimHedefAyarla(idler) {
+    if (!idler || (Array.isArray(idler) && idler.length === 0) || (idler instanceof Set && idler.size === 0)) {
+      secimHedefSet = null;
+    } else {
+      secimHedefSet = new Set(Array.from(idler, Number).filter(Number.isInteger));
+      if (secimHedefSet.size === 0) secimHedefSet = null;
+    }
+    for (const [id, grup] of gruplar) binaOpaklikUygula(id, grup);
+  }
 
   // ---------- Business Tour Tarzi 3D Ozel Bolge (x2) Bayrak & Flama Suslemesi ----------
   const ozelSusGrup = new THREE.Group();
@@ -643,9 +705,12 @@ export function binaSistemi({ masa, glb, M, OY }) {
     ic.traverse((c) => {
       c.visible = true;
       if (!c.isMesh) return;
+      c.userData._matKaynak = Array.isArray(c.material)
+        ? c.material.map((m) => (m?.name || '').split('.')[0].replace(/^z:/, ''))
+        : (c.material?.name || '').split('.')[0].replace(/^z:/, '');
       const yeniMat = Array.isArray(c.material)
-        ? c.material.map((m) => matSec(m, s))
-        : matSec(c.material, s);
+        ? c.material.map((m) => matSec(m, s, false))
+        : matSec(c.material, s, false);
       c.material = yeniMat;
       const sadeceSicak = Array.isArray(yeniMat)
         ? yeniMat.every((m) => m === sicakMat)
@@ -656,16 +721,18 @@ export function binaSistemi({ masa, glb, M, OY }) {
 
     const grup = new THREE.Group();
     grup.add(ic);
-    grup.position.copy(yapiNokta(id));
+    const bazNokta = yapiNokta(id);
+    grup.position.copy(bazNokta);
     grup.rotation.y = kare(id).r * (PI / 2);
     grup.scale.setScalar(TEMEL_OLCEK);
 
     masa.add(grup);
     grup.name = 'bina_' + id;
-    grup.userData = { kareId: id, sahip: s, seviye: lv };
+    grup.userData = { kareId: id, sahip: s, seviye: lv, bazY: bazNokta.y, _soluk: false };
     gruplar.set(id, grup);
     seritOlustur(id, s);
     durum[id] = { sahip: s, seviye: lv };
+    if (secimHedefSet) binaOpaklikUygula(id, grup);
 
     if (anim) {
       const efekt = insaBaslat({
@@ -741,11 +808,40 @@ export function binaSistemi({ masa, glb, M, OY }) {
 
     if (ozelSusHarita.size > 0) {
       ozelZaman += d;
-      for (const rec of ozelSusHarita.values()) {
+      for (const [id, rec] of ozelSusHarita) {
+        const kaldir = secimHedefSet?.has(id)
+          ? (0.145 + Math.sin(secimSpotZaman * 3.2 + id * 0.45) * 0.018) * secimSpotGuc
+          : 0;
+        rec.grup.position.y = 0.025 + kaldir;
         rec.afis.rotation.x = Math.sin(ozelZaman * 2.6 + rec.faz) * 0.08;
         rec.afis.position.y = 0.80 + Math.sin(ozelZaman * 2.2 + rec.faz) * 0.015;
         for (let i = 0; i < rec.flamalar.length; i++) {
           rec.flamalar[i].rotation.x = Math.sin(ozelZaman * 3.8 + rec.faz + i * 0.7) * 0.14;
+        }
+      }
+    }
+
+    // Secim spotunda secilebilir binalari kareleriyle birlikte yukari kaldir (yumusak salinimla)
+    const hedefGuc = secimHedefSet ? 1 : 0;
+    if (secimSpotGuc > 0.001 || hedefGuc > 0) {
+      secimSpotZaman += d;
+      secimSpotGuc += (hedefGuc - secimSpotGuc) * (1 - Math.exp(-d * 11.5));
+      if (hedefGuc === 0 && secimSpotGuc < 0.004) secimSpotGuc = 0;
+
+      for (const [id, grup] of gruplar) {
+        if (vurgular.has(id)) continue;
+        const bazY = grup.userData.bazY ?? 0.03;
+        const secilebilir = Boolean(secimHedefSet?.has(id));
+        const ekY = secilebilir
+          ? (0.145 + Math.sin(secimSpotZaman * 3.2 + id * 0.45) * 0.018) * secimSpotGuc
+          : 0;
+        const hedefY = bazY + ekY;
+        grup.position.y += (hedefY - grup.position.y) * Math.min(1, d * 14);
+        if (secimSpotGuc === 0) grup.position.y = bazY;
+
+        const serit = seritler.get(id);
+        if (serit) {
+          serit.position.y = 0.030 + (grup.position.y - bazY);
         }
       }
     }
@@ -868,6 +964,7 @@ export function binaSistemi({ masa, glb, M, OY }) {
     sifirla,
     festivalAyarla,
     ozelBolgeAyarla,
+    secimHedefAyarla,
     tekelGuncelle,
     durumIsaretGuncelle,
     yukselt,
