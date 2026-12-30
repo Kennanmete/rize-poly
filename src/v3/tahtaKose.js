@@ -39,15 +39,16 @@ const KOSE_AYAR = [
   {
     id: 24,
     ad: 'kose_havalimani',
+    rotY: 0,
     baslik: {
       satirlar: [
         { metin: 'RİZE-ARTVİN', boyut: 44, y: 62 },
         { metin: 'HAVALİMANI', boyut: 64, y: 124 },
       ],
-      dx: 0.30,
-      y: 0.40,
-      dz: 0.30,
-      genislik: 1.88,
+      dx: 0.34,
+      y: 0.36,
+      dz: 0.34,
+      genislik: 1.82,
     },
   },
 ];
@@ -376,7 +377,7 @@ export function koseKur({ masa, glb, M, isik, buhar, MASA_POS, uT, ay, R, tex })
   let kuleFenerMat = null;
   let zaman = 0;
 
-  for (const { id, ad, baslik } of KOSE_AYAR) {
+  for (const { id, ad, baslik, rotY = PI / 4 } of KOSE_AYAR) {
     const sablon = sablonBul(kok, ad);
     if (!sablon) {
       console.warn(`[tahtaKose] "${ad}" modeli tahta_kose.glb icinde bulunamadi.`);
@@ -413,7 +414,7 @@ export function koseKur({ masa, glb, M, isik, buhar, MASA_POS, uT, ay, R, tex })
     grup.userData = { kareId: id, ad };
     grup.add(ic);
     grup.position.copy(pos);
-    grup.rotation.y = PI / 4;
+    grup.rotation.y = rotY;
     grup.scale.setScalar(KOSE_OLCEK);
 
     // Masa-yerel uzayda sinir ve tepe noktalarini masa.add oncesi hesapla

@@ -94,7 +94,39 @@ def coban(ph,walk,br):
     h=V((.04,0,1.6+bob)); ell(h,.088,.082,.112,'c98e68'); ell(h+V((.09,0,-.0)),.022,.018,.026,'b5775a'); ell(h+V((.05,0,-.07)),.06,.066,.05,'3a2a1e')
     for sd in(1,-1): ell(h+V((.082,sd*.032,.026)),.012,.012,.01,'1a1014')
     loft([rg(h.x-.015,0,h.z+.03,.108,.102),rg(h.x-.015,0,h.z+.1,.1,.095),rg(h.x-.015,0,h.z+.16,.075,.07)],'4d6b43|33503a')
-JOBS=[(f'{n}_{y}',fn,k,w,rot) for n,fn in(('teyze',teyze),('balikci',balikci),('kemence',kemence),('coban',coban)) for y,k,w,rot in(('on',10,1,-45),('arka',10,1,45),('dur',6,0,-45))]
+def koto(ph,walk,br):
+    bob=br*.007+abs(math.cos(ph))*.022*walk
+    # Siyah rahat pantolon + koyu sneaker (beyaz taban vurgulu)
+    for sd in(1,-1): leg(sd,(ph+(0 if sd>0 else math.pi)) if walk else .32*sd,.88+bob*walk,.38 if walk else .05,'24262e','181a20')
+    # Ic beyaz tisort govdesi (on ortada net gorunur)
+    loft([rg(.025,0,.86+bob,.135,.16),rg(.03,0,1.10+bob,.14,.17),rg(.03,0,1.34+bob,.135,.19),rg(.025,0,1.47+bob,.075,.09)],'e6e8e2')
+    # Haki-zeytin fitilli oversize gomlek (on acik, iki yan kanat + sirt + yaka)
+    G='566048|4b543e'
+    loft([rg(-.03,0,.76+bob,.155,.195),rg(-.03,0,1.06+bob,.155,.205),rg(-.02,0,1.34+bob,.15,.225),rg(-.01,0,1.46+bob,.09,.125)],G)
+    for sd in(1,-1):
+        loft([rg(.035,sd*.135,.74+bob,.10,.078),rg(.04,sd*.14,1.06+bob,.095,.082),rg(.03,sd*.135,1.34+bob,.095,.085)],G)
+    # Sol goguste imza gomlek cebi
+    ell(V((.105,-.11,1.22+bob)),.028,.048,.055,'464f3a')
+    # Oversize haki kollar (dururken rahat yanlarda, yururken dogal salinim)
+    for sd in(1,-1):
+        ang=(-math.sin(ph)*sd*.45*walk)+(.08 if not walk else 0)
+        bend=.26 if walk else .18
+        arm(sd,V((0,sd*.21,1.38+bob)),ang,bend,'525b44','d29b7a',.075)
+    # Kafa + cene hatti kirli sakal + yana taranmis gür koyu sac + kare aviator gunes gozlugu
+    h=V((.035,0,1.61+bob))
+    ell(h,.094,.088,.116,'d29b7a')
+    # Cene/yanak sakal hatti
+    ell(h+V((.028,0,-.062)),.086,.084,.068,'2a221d')
+    # Burun
+    ell(h+V((.095,0,-.006)),.022,.018,.026,'be8665')
+    # Kare koyu gunes gozlugu (sol + sag cam + ince pirinc kopru)
+    for sd in(1,-1):
+        ell(h+V((.088,sd*.036,.024)),.016,.032,.024,'12161c')
+    cap(h+V((.095,-.03,.032)),h+V((.095,.03,.032)),.008,.008,'8c7244')
+    # Gur yana yatirilmis koyu sac (ust hacimli, yanlar kisa)
+    ell(h+V((-.018,0,.058)),.106,.098,.076,'1c1714')
+    ell(h+V((.022,.018,.092)),.082,.082,.048,'241e1a')
+JOBS=[(f'{n}_{y}',fn,k,w,rot) for n,fn in(('teyze',teyze),('balikci',balikci),('kemence',kemence),('coban',coban),('koto',koto)) for y,k,w,rot in(('on',10,1,-45),('arka',10,1,45),('dur',6,0,-45))]
 cnt=0
 SEC=sys.argv[-1].split(',')
 for name,fn,n,walk,rot in [j for j in JOBS if j[0].split('_')[0] in SEC]:

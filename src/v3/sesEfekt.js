@@ -585,5 +585,179 @@ export function sesSistemi() {
         }
       });
     },
+
+    // Rakip karesine inince kısa, tok "eyvah!" gerilim uyarısı
+    eyvah(buyuk = false) {
+      cal((c, hedef, buf, t) => {
+        // Derin bas düşüşü (mideye oturan anlık darbe)
+        ton(c, hedef, {
+          tip: 'sine',
+          frek: buyuk ? 128 : 148,
+          bitisFrek: buyuk ? 56 : 74,
+          basla: t,
+          sure: buyuk ? 0.34 : 0.24,
+          seviye: buyuk ? 0.68 : 0.48,
+          atak: 0.004,
+        });
+        // Kısa gergin minör düşüş notaları (E4 -> Eb4 / D4)
+        ton(c, hedef, {
+          tip: 'triangle',
+          frek: 311.13,
+          bitisFrek: 277.18,
+          basla: t + 0.015,
+          sure: buyuk ? 0.28 : 0.2,
+          seviye: buyuk ? 0.26 : 0.18,
+          atak: 0.006,
+        });
+        if (buyuk) {
+          gurultu(c, hedef, buf, {
+            basla: t,
+            sure: 0.12,
+            filtreTip: 'lowpass',
+            frek: 360,
+            q: 1.3,
+            seviye: 0.28,
+          });
+        }
+      });
+    },
+
+    // Büyük kira düşüşü için tok deprem / tahta gümbürtüsü
+    deprem() {
+      cal((c, hedef, buf, t) => {
+        // Derin bas darbe (115Hz -> 34Hz)
+        ton(c, hedef, {
+          tip: 'sine',
+          frek: 118,
+          bitisFrek: 34,
+          basla: t,
+          sure: 0.34,
+          seviye: 0.85,
+          atak: 0.002,
+        });
+        // Ahşap masa tınlaması
+        ton(c, hedef, {
+          tip: 'triangle',
+          frek: 210,
+          bitisFrek: 68,
+          basla: t,
+          sure: 0.18,
+          seviye: 0.42,
+          atak: 0.002,
+        });
+        // Kısa çarpma gürültüsü
+        gurultu(c, hedef, buf, {
+          basla: t,
+          sure: 0.16,
+          filtreTip: 'lowpass',
+          frek: 420,
+          q: 1.4,
+          seviye: 0.52,
+        });
+      });
+    },
+
+    // Fiş / kâğıt yırtılma ("cırttt!") sesi
+    yirtilma() {
+      cal((c, hedef, buf, t) => {
+        for (let i = 0; i < 9; i++) {
+          const dt = i * 0.026;
+          const frek = 2100 + i * 210 + (Math.random() - 0.5) * 320;
+          gurultu(c, hedef, buf, {
+            basla: t + dt,
+            sure: 0.036,
+            filtreTip: 'bandpass',
+            frek,
+            q: 2.6,
+            seviye: i === 8 ? 0.42 : 0.24 + (i / 9) * 0.14,
+          });
+        }
+        // Son kopma tıkı
+        gurultu(c, hedef, buf, {
+          basla: t + 0.23,
+          sure: 0.055,
+          filtreTip: 'highpass',
+          frek: 1650,
+          q: 1.2,
+          seviye: 0.3,
+        });
+      });
+    },
+
+    // Havai fişek: yükselen ıslık + kutlama patlaması + çıtırtı kıvılcımları
+    havaiFisek(i = 0) {
+      cal((c, hedef, buf, t) => {
+        const sira = Number.isFinite(i) ? i : 0;
+        const tonKayma = 0.94 + ((sira % 4) * 0.045) + (Math.random() - 0.5) * 0.04;
+
+        // 1. Kısa yükselen ıslık (sine 620Hz -> 1450Hz)
+        ton(c, hedef, {
+          tip: 'sine',
+          frek: 620 * tonKayma,
+          bitisFrek: 1450 * tonKayma,
+          basla: t,
+          sure: 0.36,
+          seviye: 0.16,
+          atak: 0.04,
+        });
+        gurultu(c, hedef, buf, {
+          basla: t + 0.02,
+          sure: 0.28,
+          filtreTip: 'bandpass',
+          frek: 1100 * tonKayma,
+          bitisFrek: 2450 * tonKayma,
+          q: 3.2,
+          seviye: 0.09,
+          atak: 0.05,
+        });
+
+        // 2. Zirvede tok ve canlı kutlama patlaması
+        const patla = t + 0.4;
+        gurultu(c, hedef, buf, {
+          basla: patla,
+          sure: 0.22,
+          filtreTip: 'bandpass',
+          frek: 1380 * tonKayma,
+          bitisFrek: 420,
+          q: 1.35,
+          seviye: 0.62,
+          atak: 0.002,
+        });
+        ton(c, hedef, {
+          tip: 'sine',
+          frek: 158 * tonKayma,
+          bitisFrek: 46,
+          basla: patla,
+          sure: 0.2,
+          seviye: 0.54,
+          atak: 0.002,
+        });
+
+        // 3. 4 minik yüksek çıtırtı kıvılcımı
+        const citirtilar = [0.06, 0.13, 0.21, 0.29];
+        for (let k = 0; k < citirtilar.length; k++) {
+          const dt = citirtilar[k] + (Math.random() - 0.5) * 0.025;
+          const frek = 3300 + k * 420 + Math.random() * 550;
+          gurultu(c, hedef, buf, {
+            basla: patla + dt,
+            sure: 0.028,
+            filtreTip: 'bandpass',
+            frek,
+            q: 2.8,
+            seviye: 0.24 - k * 0.025,
+            atak: 0.001,
+          });
+          ton(c, hedef, {
+            tip: 'sine',
+            frek: 2250 + k * 340 + Math.random() * 300,
+            bitisFrek: 1700,
+            basla: patla + dt,
+            sure: 0.042,
+            seviye: 0.085,
+            atak: 0.001,
+          });
+        }
+      });
+    },
   };
 }

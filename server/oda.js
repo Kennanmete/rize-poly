@@ -57,10 +57,22 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
     oda.sayac = zaman.setTimeout(() => sureBitti(oda), kalanMs(oda));
   }
 
+  function sureBildir(oda) {
+    if (!oyunSuruyor(oda)) return;
+    const mesaj = {
+      t: 'sure',
+      no: oda.no,
+      bekliyor: Boolean(oda.onayBekleyen),
+      kalanMs: kalanMs(oda),
+    };
+    for (const k of bagliKoltuklar(oda)) yolla(k.baglanti, mesaj);
+  }
+
   function kararBaslat(oda) {
     oda.onayBekleyen = null;
     oda.sonTarih = zaman.Date.now() + KARAR_MS;
     sayaciKur(oda);
+    sureBildir(oda);
   }
 
   function sureBitti(oda) {
@@ -70,7 +82,14 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
     else kararBaslat(oda);
   }
 
-  const paket = (oda, olaylar) => ({ t: 'olaylar', no: oda.no, olaylar, durum: oda.surucu.durum(), kalanMs: kalanMs(oda) });
+  const paket = (oda, olaylar) => ({
+    t: 'olaylar',
+    no: oda.no,
+    olaylar,
+    durum: oda.surucu.durum(),
+    bekliyor: Boolean(oda.onayBekleyen),
+    kalanMs: kalanMs(oda),
+  });
 
   // Yeni olayları herkese yollar; ekranlar oynatmayı bitirince karar süresi başlar
   function yay(oda, olaylar) {
@@ -90,8 +109,12 @@ export function odaYoneticisi({ zaman = globalThis, rastgele = Math.random, suru
   // Bağlı koltuklar ya da onay listesi değişince süreyi yeniden ayarlar
   function sureyiGuncelle(oda) {
     if (!oyunSuruyor(oda)) return;
-    if (!oda.onayBekleyen) sayaciKur(oda);
-    else if (!oda.onayBekleyen.size) kararBaslat(oda);
+    if (!oda.onayBekleyen) {
+      sayaciKur(oda);
+      sureBildir(oda);
+    } else if (!oda.onayBekleyen.size) {
+      kararBaslat(oda);
+    }
   }
 
   // ---------- Koltuklar ----------

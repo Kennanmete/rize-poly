@@ -1326,47 +1326,71 @@ def build_kose_festival():
 def build_kose_havalimani():
     mb = MeshBuilder('kose_havalimani')
 
-    # --- A) Multi-layered Coastal Runway & Apron Deck (Z = 0..0.44) ---
-    z_ap = 0.44
-    # Reclaimed-sea coastal seawall base + crisp asphalt apron (X in [-7.1, +7.1], Y in [-4.7, +6.9])
-    mb.box(0.0, 1.10, 0.0, 14.2, 11.6, 0.22, COL['seawall'], nx=5, ny=4, col_vary=0.05)
-    mb.box(0.0, 1.10, 0.22, 13.8, 11.2, z_ap - 0.22, COL['apron_curb'],
-           nx=5, ny=4, top_col=COL['apron'], col_vary=0.02)
-    # Darker runway strip along front edge (Y = -4.5..-2.6)
-    mb.box(0.0, -3.55, z_ap + 0.004, 13.5, 1.85, 0.015, COL['apron_dark'])
-    # Runway threshold piano-key bars (left) & dashed white centerline
-    for ky in np.linspace(-4.22, -2.88, 5):
-        mb.box(-5.65, float(ky), z_ap + 0.012, 1.15, 0.14, 0.012, COL['line_white'])
-    for kx in (-3.2, -1.2, 0.8, 2.8, 4.8):
-        mb.box(kx, -3.55, z_ap + 0.012, 1.10, 0.12, 0.012, COL['line_white'])
-    # Yellow taxiway lead-in line curving to aircraft bay
-    mb.box(1.8, -2.25, z_ap + 0.012, 4.4, 0.13, 0.012, COL['line_yellow'])
-    mb.box(-0.45, -1.45, z_ap + 0.012, 0.12, 2.8, 0.012, COL['line_yellow'])
+    # --- A) Full-Tile Square Runway & Apron Deck (X in [-7.44, +7.44], Y in [-7.44, +7.44]) ---
+    # Matches exact corner tile inner square (D = 2.22 @ scale 0.145 -> 15.31 outer / 14.88 inner):
+    # ZERO overhang outside the corner square, ZERO empty black corners!
+    z_ap = 0.34
+    mb.box(0.0, 0.0, 0.0, 14.88, 14.88, 0.16, COL['seawall'], nx=5, ny=5, col_vary=0.04)
+    mb.box(0.0, 0.0, 0.16, 14.64, 14.64, z_ap - 0.16, COL['apron_curb'],
+           nx=5, ny=5, top_col=COL['apron'], col_vary=0.02)
 
-    # 8 Glowing runway edge light posts (ampul!) along front & left coastal edge
+    # Full-width dark asphalt runway strip flush along the front edge (Y = -6.95..-4.65)
+    mb.box(0.0, -5.80, z_ap + 0.004, 14.20, 2.22, 0.015, COL['apron_dark'])
+    # White runway edge stripes along top & bottom of runway
+    mb.box(0.0, -6.82, z_ap + 0.011, 14.00, 0.10, 0.010, COL['line_white'])
+    mb.box(0.0, -4.78, z_ap + 0.011, 14.00, 0.10, 0.010, COL['line_white'])
+    # Runway threshold piano-key bars at BOTH ends (left & right) + dashed centerline
+    for tx_end in (-6.25, 6.25):
+        for ky in np.linspace(-6.50, -5.10, 5):
+            mb.box(tx_end, float(ky), z_ap + 0.012, 1.05, 0.14, 0.012, COL['line_white'])
+    for kx in (-4.0, -2.0, 0.0, 2.0, 4.0):
+        mb.box(kx, -5.80, z_ap + 0.012, 1.12, 0.13, 0.012, COL['line_white'])
+
+    # Yellow taxiway lead-in lines connecting runway to aircraft stand & helipad
+    mb.box(1.90, -4.15, z_ap + 0.012, 4.60, 0.13, 0.012, COL['line_yellow'])
+    mb.box(1.95, -2.95, z_ap + 0.012, 0.13, 2.50, 0.012, COL['line_yellow'])
+    mb.box(-0.65, -3.55, z_ap + 0.012, 0.13, 1.40, 0.012, COL['line_yellow'])
+    # Apron safety perimeter line separating terminal/tower side from active apron
+    mb.box(-0.30, 0.25, z_ap + 0.011, 13.4, 0.10, 0.010, COL['line_yellow'])
+
+    # Front-left Helipad ("H") filling the left apron quadrant cleanly (X = -4.55, Y = -2.10)
+    hx, hy = -4.55, -2.10
+    mb.prism(hx, hy, z_ap + 0.004, 1.82, 1.82, 0.014, 24, COL['apron_dark'])
+    # Yellow outer ring (16 segments) + crisp white "H"
+    for i in range(20):
+        a0 = 2.0 * math.pi * i / 20.0
+        a1 = 2.0 * math.pi * (i + 1) / 20.0
+        mb.beam((hx + 1.56 * math.cos(a0), hy + 1.56 * math.sin(a0), z_ap + 0.022),
+                (hx + 1.56 * math.cos(a1), hy + 1.56 * math.sin(a1), z_ap + 0.022), 0.12, 0.018, COL['line_yellow'], caps=False)
+    mb.box(hx - 0.56, hy, z_ap + 0.014, 0.24, 1.42, 0.014, COL['line_white'])
+    mb.box(hx + 0.56, hy, z_ap + 0.014, 0.24, 1.42, 0.014, COL['line_white'])
+    mb.box(hx, hy, z_ap + 0.014, 1.24, 0.24, 0.014, COL['line_white'])
+
+    # 10 Glowing runway & perimeter edge light posts (ampul!) strictly inside the square tile border
     runway_lights = [
-        (-6.2, -4.45), (-4.2, -4.45), (-2.2, -4.45), (-0.2, -4.45),
-        (1.8, -4.45), (3.8, -4.45), (5.8, -4.45), (-6.65, -1.6),
+        (-6.80, -7.08), (-4.55, -7.08), (-2.30, -7.08), (0.0, -7.08),
+        (2.30, -7.08), (4.55, -7.08), (6.80, -7.08),
+        (-7.08, -3.50), (-7.08, -0.60), (7.08, -3.50),
     ]
     for rlx, rly in runway_lights:
-        mb.prism(rlx, rly, z_ap, 0.07, 0.05, 0.34, 6, COL['iron'])
-        mb.sphere(rlx, rly, z_ap + 0.40, 0.10, 0.10, 0.11, 6, 5, COL['white'], mat='ampul', smooth=True)
+        mb.prism(rlx, rly, z_ap, 0.07, 0.05, 0.30, 6, COL['iron'])
+        mb.sphere(rlx, rly, z_ap + 0.36, 0.10, 0.10, 0.11, 6, 5, COL['white'], mat='ampul', smooth=True)
 
     # -----------------------------------------------------------------------
     # B) THE GRAND 36m SLENDER-WAISTED TEA-GLASS CONTROL TOWER ("Ince Belli Kule")
-    #    at back-left (X = -3.4, Y = +2.4), towering height Z = 15.8!
+    #    at back-left (X = -3.95, Y = +3.65), strictly inside [-7.44, +7.44]!
     # -----------------------------------------------------------------------
-    tx, ty = -3.40, 2.40
-    # Multi-tiered sculpted stone & concrete podium (Z = 0.44..1.58)
-    mb.prism(tx, ty, z_ap, 2.85, 2.72, 0.42, 24, COL['tower_plinth'], top_col=COL['apron_curb'])
-    mb.prism(tx, ty, z_ap + 0.42, 2.48, 2.42, 0.72, 24, COL['apron_curb'], top_col=COL['tower_plinth'])
-    # Glowing glass podium entrance lobby (sicak!) facing front (-Y)
-    mb.box(tx, ty - 2.38, z_ap + 0.44, 1.85, 0.28, 0.66, COL['white'], mat='sicak')
-    for mx_p in (-0.88, -0.30, 0.30, 0.88):
-        mb.box(tx + mx_p, ty - 2.52, z_ap + 0.42, 0.08, 0.08, 0.70, COL['term_frame'])
+    tx, ty = -3.95, 3.65
+    # Multi-tiered sculpted stone & concrete podium (Z = 0.34..1.48)
+    mb.prism(tx, ty, z_ap, 2.68, 2.55, 0.40, 24, COL['tower_plinth'], top_col=COL['apron_curb'])
+    mb.prism(tx, ty, z_ap + 0.40, 2.34, 2.28, 0.68, 24, COL['apron_curb'], top_col=COL['tower_plinth'])
+    # Glowing glass podium entrance lobby (sicak!) facing apron (-Y)
+    mb.box(tx, ty - 2.24, z_ap + 0.42, 1.78, 0.28, 0.64, COL['white'], mat='sicak')
+    for mx_p in (-0.84, -0.28, 0.28, 0.84):
+        mb.box(tx + mx_p, ty - 2.38, z_ap + 0.40, 0.08, 0.08, 0.68, COL['term_frame'])
     # Exterior podium entrance steps
     for k in range(3):
-        mb.box(tx, ty - 2.66 - k * 0.20, z_ap, 2.15 + k * 0.16, 0.22, 0.42 * (3 - k) / 3.0, COL['apron_curb'])
+        mb.box(tx, ty - 2.50 - k * 0.19, z_ap, 2.02 + k * 0.15, 0.20, 0.40 * (3 - k) / 3.0, COL['apron_curb'])
 
     # High-resolution 32-segment curved Turkish tea-glass body (Z = 1.55..12.10)
     z_t0 = 1.55
@@ -1454,10 +1478,10 @@ def build_kose_havalimani():
 
     # -----------------------------------------------------------------------
     # C) LAVISH KARADENIZ WOOD-AND-STONE TERMINAL BUILDING
-    #    at back-right (X = +2.8, Y = +3.1, width = 7.4, depth = 4.6, height = 5.2)
+    #    at back-right (X = +2.75, Y = +3.75, width = 6.80, depth = 4.30) — strictly inside square!
     # -----------------------------------------------------------------------
-    bx, by = 2.80, 3.10
-    bw, bd = 7.40, 4.60
+    bx, by = 2.75, 3.75
+    bw, bd = 6.80, 4.30
     z_pl = z_ap + 0.86
     # Stone-by-stone base plinth
     mb.box(bx, by, z_ap, bw, bd, z_pl - z_ap, COL['mortar'], top_col=COL['apron_curb'])
@@ -1475,7 +1499,7 @@ def build_kose_havalimani():
     mb.box(bx, yf_t - 0.07, z_pl + 0.10, bw - 0.55, 0.12, 0.10, COL['term_frame'])
     mb.box(bx, yf_t - 0.07, z_pl + term_h - 0.24, bw - 0.55, 0.12, 0.10, COL['term_frame'])
     mb.box(bx, yf_t - 0.07, z_pl + 1.65, bw - 0.55, 0.10, 0.09, COL['term_frame'])
-    for mx_t in np.linspace(-3.3, 3.3, 7):
+    for mx_t in np.linspace(-3.0, 3.0, 7):
         mb.box(bx + float(mx_t), yf_t - 0.07, z_pl + 0.10, 0.12, 0.14, term_h - 0.26, COL['term_frame'])
     # Side glowing curtain windows
     for side in (-1, 1):
@@ -1518,16 +1542,16 @@ def build_kose_havalimani():
             mb.beam((float(rx_rib), y0, z0_r + r_th + 0.04), (float(rx_rib), y1, z1_r + r_th + 0.04), 0.08, 0.08, COL['term_roof_rib'], caps=False)
 
     # Articulated Glass Passenger Boarding Jetbridge extending from terminal toward parked jet!
-    # Rotunda at (0.35, +0.95) -> tunnel to (1.15, -1.10)
-    mb.prism(0.35, 0.95, z_ap, 0.44, 0.44, 1.55, 10, COL['jetbridge'])
-    mb.prism(0.35, 0.95, z_ap + 1.55, 0.56, 0.56, 0.95, 12, COL['jetbridge'])
-    old_jb = mb.push_xf(Matrix.Translation((0.75, -0.05, z_ap + 1.48)) @ Matrix.Rotation(math.radians(22), 4, 'Z'))
-    mb.box(0.0, 0.0, 0.0, 0.72, 2.25, 0.86, COL['jetbridge'])
+    # Rotunda at (0.35, +1.55) -> tunnel toward aircraft at (+2.10, -2.05)
+    mb.prism(0.35, 1.55, z_ap, 0.44, 0.44, 1.55, 10, COL['jetbridge'])
+    mb.prism(0.35, 1.55, z_ap + 1.55, 0.56, 0.56, 0.95, 12, COL['jetbridge'])
+    old_jb = mb.push_xf(Matrix.Translation((0.88, 0.25, z_ap + 1.48)) @ Matrix.Rotation(math.radians(24), 4, 'Z'))
+    mb.box(0.0, 0.0, 0.0, 0.72, 2.55, 0.86, COL['jetbridge'])
     for side in (-1, 1):
-        mb.box(side * 0.37, 0.0, 0.24, 0.04, 1.80, 0.38, COL['white'], mat='sicak')
+        mb.box(side * 0.37, 0.0, 0.24, 0.04, 2.05, 0.38, COL['white'], mat='sicak')
     # Support bogie column & wheels
-    mb.prism(0.0, -0.82, -1.48, 0.12, 0.10, 1.48, 8, COL['iron_mid'])
-    mb.box(0.0, -0.82, -1.42, 0.56, 0.24, 0.18, COL['tire'])
+    mb.prism(0.0, -0.95, -1.48, 0.12, 0.10, 1.48, 8, COL['iron_mid'])
+    mb.box(0.0, -0.95, -1.42, 0.56, 0.24, 0.18, COL['tire'])
     mb.pop_xf(old_jb)
 
     # FAMOUS SCULPTED 3D GREEN 2.5-LEAF TEA SPROUT ENTRANCE ARCH!
@@ -1542,9 +1566,9 @@ def build_kose_havalimani():
                       math.radians(-90), math.radians(-78), COL['tea_leaf_2'], COL['tea_leaf_vein'])
 
     # -----------------------------------------------------------------------
-    # D) HIGHLY DETAILED MINIATURE PASSENGER JET on front-right apron (X=+2.1, Y=-1.95)
+    # D) HIGHLY DETAILED MINIATURE PASSENGER JET on front-right apron (X=+2.15, Y=-2.15)
     # -----------------------------------------------------------------------
-    old_p = mb.push_xf(Matrix.Translation((2.10, -1.95, z_ap)) @ Matrix.Rotation(math.radians(28), 4, 'Z'))
+    old_p = mb.push_xf(Matrix.Translation((2.15, -2.15, z_ap)) @ Matrix.Rotation(math.radians(20), 4, 'Z'))
     z_f = 0.74
     # Smooth 16-sided multi-segment tapered fuselage along +X
     old_f = mb.push_xf(Matrix.Translation((0.0, 0.0, z_f)) @ Matrix.Rotation(math.radians(90), 4, 'Y'))
@@ -1711,8 +1735,9 @@ def bake_ao_and_color(obj, base_cols, zem):
           f'AO(detay={det_ao:.2f}) | '
           f'X=[{bx[0]:+.2f},{bx[1]:+.2f}] Y=[{by[0]:+.2f},{by[1]:+.2f}] Z=[{bz[0]:+.2f},{bz[1]:+.2f}]')
 
-    assert bx[0] >= -7.45 and bx[1] <= 7.45, f'{obj.name} X out of bounds: {bx}'
-    assert by[0] >= -5.05 and by[1] <= 7.25, f'{obj.name} Y out of bounds: {by}'
+    assert bx[0] >= -7.50 and bx[1] <= 7.50, f'{obj.name} X out of bounds: {bx}'
+    y_min_lim = -7.50 if obj.name == 'kose_havalimani' else -5.05
+    assert by[0] >= y_min_lim and by[1] <= 7.50, f'{obj.name} Y out of bounds: {by}'
     assert bz[0] >= -0.05, f'{obj.name} Z below ground: {bz}'
 
 

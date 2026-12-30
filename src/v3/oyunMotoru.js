@@ -1,8 +1,8 @@
 // Rize Turu (Business Tour) — Oyun Kuralları, Ekonomi ve Bot Karar Motoru
 
-export const BASLANGIC_PARA = 1500;
-export const GECIS_ODULU = 200;
-export const BASLANGIC_INIS_ODULU = 300;
+export const BASLANGIC_PARA = 2000;
+export const GECIS_ODULU = 300;
+export const BASLANGIC_INIS_ODULU = 400;
 export const ORMAN_UCRET = 100;
 
 export const BASLANGIC_KARE = 0;
@@ -15,66 +15,70 @@ export const SEVIYE_ADLARI = ['Arsa', '1 Ev', '2 Ev', 'Konak', 'Otel'];
 export const YAPI_CARPAN = [1.0, 0.50, 0.65, 0.85, 1.25];
 export const KIRA_CARPAN = [0.18, 0.50, 1.05, 1.80, 3.00];
 export const GEZI_KIRA = [45, 110, 230, 460];
-export const TEKEL_CARPAN = 1.5;
-export const DEVRALMA_CARPAN = 1.85;
-export const SATIS_ORANI = 0.65;
+export const TEKEL_CARPAN = 2.0;
+export const DEVRALMA_CARPAN = 2.0;
+export const SATIS_ORANI = 0.70;
+export const IPOTEK_ORANI = 0.50;
+export const IPOTEK_ACMA_ORANI = 0.55;
+export const MAX_TUR = 25;
 export const BOT_REZERV = 180;
+
+const PARA_BICIM = new Intl.NumberFormat('tr-TR');
 
 export function paraBicimle(tutar) {
   const n = Math.round(Number(tutar) || 0);
-  const isaret = n < 0 ? '-' : '';
-  const abs = Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${isaret}${abs} BİN`;
+  if (n === 0) return '0';
+  return PARA_BICIM.format(n * 1000);
 }
 
-// 14 adet Rize temalı Şans kartı
+// 17 adet Rize temalı Şans kartı
 export const SANS_KARTLARI = [
   {
     id: 'caykur_prim',
     baslik: 'Çaykur Prim Ödemesi',
-    metin: 'Birinci sürgün çay rekor kırdı! Çaykur’dan 180 BİN prim aldın.',
+    metin: 'Birinci sürgün çay rekor kırdı! Çaykur’dan 180K prim aldın.',
     tur: 'para',
     tutar: 180,
   },
   {
     id: 'anzer_bali',
     baslik: 'Anzer Balı İhracatı',
-    metin: 'Hakiki Anzer balı dünyaya açıldı. Kasana 140 BİN girdi.',
+    metin: 'Hakiki Anzer balı dünyaya açıldı. Kasana 140K girdi.',
     tur: 'para',
     tutar: 140,
   },
   {
     id: 'horon_bahsis',
     baslik: 'Kemençe & Horon Bahşişi',
-    metin: 'Meydanda horon coştu! Diğer her oyuncudan 50 BİN topladın.',
+    metin: 'Meydanda horon coştu! Diğer her oyuncudan 50K topladın.',
     tur: 'herkesten_al',
     tutar: 50,
   },
   {
     id: 'hamsi_stand',
     baslik: 'Hamsi Tava Standı',
-    metin: 'Sahilde açtığın hamsi tava standı yok sattı. 110 BİN kazandın.',
+    metin: 'Sahilde açtığın hamsi tava standı yok sattı. 110K kazandın.',
     tur: 'para',
     tutar: 110,
   },
   {
     id: 'ovit_sis',
     baslik: 'Ovit Geçidinde Sis',
-    metin: 'Yoğun siste çekici çağırdın. 90 BİN yol masrafı ödedin.',
+    metin: 'Yoğun siste çekici çağırdın. 90K yol masrafı ödedin.',
     tur: 'para',
     tutar: -90,
   },
   {
     id: 'rize_bezi',
     baslik: 'Rize Bezi İkramı',
-    metin: 'Tüm mahalleye Rize bezi ısmarladın. 75 BİN harcadın.',
+    metin: 'Tüm mahalleye Rize bezi ısmarladın. 75K harcadın.',
     tur: 'para',
     tutar: -75,
   },
   {
     id: 'yagmur_bakim',
     baslik: 'Çatı & Dere Bakımı',
-    metin: 'Karadeniz yağmuru bastırdı! Her ev/konak seviyesi için 35 BİN, her otel için 90 BİN bakım öde.',
+    metin: 'Karadeniz yağmuru bastırdı! Her ev/konak seviyesi için 35K, her otel için 90K bakım öde.',
     tur: 'bakim',
     evBasi: 35,
     otelBasi: 90,
@@ -82,7 +86,7 @@ export const SANS_KARTLARI = [
   {
     id: 'baslangica_don',
     baslik: 'Rize Merkez’e Dönüş',
-    metin: 'Başlangıç karesine git ve 300 BİN destek ödülü al!',
+    metin: 'Başlangıç karesine git ve 400K destek ödülü al!',
     tur: 'git',
     hedefKare: BASLANGIC_KARE,
     baslangicOdulu: true,
@@ -131,6 +135,25 @@ export const SANS_KARTLARI = [
     tur: 'adim',
     adim: -2,
   },
+  {
+    id: 'firtina_kesinti',
+    baslik: 'Fırtına Elektrik Kesintisi',
+    metin: 'Karadeniz fırtınası direkleri devirdi! Seçtiğin rakip mülk 2 tur boyunca kira alamaz.',
+    tur: 'kesinti',
+    sure: 2,
+  },
+  {
+    id: 'mulk_takas',
+    baslik: 'Rize Tapu Takası',
+    metin: 'Belediye imar düzenlemesi! Kendi bir mülkünü rakibin Otel olmayan bir mülküyle takas edebilirsin.',
+    tur: 'takas',
+  },
+  {
+    id: 'kira_kalkani',
+    baslik: 'Karadeniz İmece Kalkanı',
+    metin: 'Komşular arkanda! Bir sonraki rakip kira ödemende %50 indirim kazandın.',
+    tur: 'kalkan',
+  },
 ];
 
 function karistir(dizi, rastgele) {
@@ -145,9 +168,10 @@ function karistir(dizi, rastgele) {
 export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
   const KARE_SAYISI = KARELER.length;
 
-  // Renk grupları (yalnızca 'mulk' kareleri) ve 'gezi' kareleri indeksi
+  // Renk grupları (yalnızca 'mulk' kareleri), kenar grupları (4 kenar) ve 'gezi' kareleri indeksi
   const renkGruplari = new Map();
   const geziKareleri = [];
+  const kenarGruplari = [[], [], [], []];
   const fiyatTablosu = new Array(KARE_SAYISI).fill(0);
 
   for (const k of KARELER) {
@@ -160,6 +184,11 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     } else if (k.tur === 'gezi') {
       geziKareleri.push(k.id);
     }
+
+    if (k.tur === 'mulk' || k.tur === 'gezi') {
+      const kenar = Math.floor(k.id / 8);
+      if (kenar >= 0 && kenar < 4) kenarGruplari[kenar].push(k.id);
+    }
   }
 
   // Oyun durumu
@@ -167,6 +196,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
   let mulkler = {};
   let festival = { kare: null, carpan: 1 };
   let aktifOyuncu = 0;
+  let ilkOyuncu = 0;
   let turSayisi = 1;
   let sansDestesi = [];
   let kazanan = null;
@@ -185,18 +215,20 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       bot: false,
       ciftSayac: 0,
       mazeretKart: 0,
+      kiraKalkan: false,
       ...(katilanlar.includes(id) ? null : { yok: true, iflas: true, para: 0 }),
     }));
 
     mulkler = {};
     for (const k of KARELER) {
       if (k.tur === 'mulk' || k.tur === 'gezi') {
-        mulkler[k.id] = { sahip: null, seviye: 0 };
+        mulkler[k.id] = { sahip: null, seviye: 0, ipotekli: false, kesintiTur: 0 };
       }
     }
 
     festival = { kare: null, carpan: 1 };
     aktifOyuncu = ilk;
+    ilkOyuncu = ilk;
     turSayisi = 1;
     sansDestesi = karistir(SANS_KARTLARI, rastgele);
     kazanan = null;
@@ -246,6 +278,43 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     return Math.round(toplamYatirim(kareId) * SATIS_ORANI);
   }
 
+  function ipotekDegeri(kareId) {
+    const m = mulkler[kareId];
+    if (!m || m.sahip === null || m.ipotekli) return 0;
+    return Math.round(toplamYatirim(kareId) * IPOTEK_ORANI);
+  }
+
+  function ipotekAcmaBedeli(kareId) {
+    const m = mulkler[kareId];
+    if (!m || m.sahip === null) return 0;
+    return Math.round(toplamYatirim(kareId) * IPOTEK_ACMA_ORANI);
+  }
+
+  function likiditeDegeri(kareId) {
+    const m = mulkler[kareId];
+    if (!m || m.sahip === null) return 0;
+    const ipotekliSatis = Math.round(toplamYatirim(kareId) * 0.25);
+    return m.ipotekli ? ipotekliSatis : ipotekDegeri(kareId) + ipotekliSatis;
+  }
+
+  function borcSecenekleri(oyuncuId) {
+    return oyuncuMulkleri(oyuncuId).map(kareId => {
+      const m = mulkler[kareId];
+      const ipotekli = !!m.ipotekli;
+      const satDeger = ipotekli
+        ? Math.round(toplamYatirim(kareId) * 0.25)
+        : satisDegeri(kareId);
+      return {
+        kareId,
+        ad: kareGetir(kareId).ad,
+        seviye: m.seviye,
+        ipotekli,
+        ipotekDeger: ipotekli ? 0 : ipotekDegeri(kareId),
+        satDeger,
+      };
+    });
+  }
+
   function oyuncuMulkleri(oyuncuId) {
     const liste = [];
     for (const [idStr, m] of Object.entries(mulkler)) {
@@ -257,7 +326,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
   function oyuncuGeziSayisi(oyuncuId) {
     let adet = 0;
     for (const id of geziKareleri) {
-      if (mulkler[id]?.sahip === oyuncuId) adet++;
+      if (mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli) adet++;
     }
     return adet;
   }
@@ -268,14 +337,25 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     if (!k || k.tur !== 'mulk') return false;
     const grup = renkGruplari.get(k.renk);
     if (!grup || grup.length === 0) return false;
-    return grup.every(id => mulkler[id]?.sahip === sahip);
+    return grup.every(id => mulkler[id]?.sahip === sahip && !mulkler[id]?.ipotekli);
   }
 
   function oyuncuRenkTekelleri(oyuncuId) {
     const tekeller = [];
     for (const [renk, grup] of renkGruplari.entries()) {
-      if (grup.every(id => mulkler[id]?.sahip === oyuncuId)) {
+      if (grup.every(id => mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli)) {
         tekeller.push(renk);
+      }
+    }
+    return tekeller;
+  }
+
+  function oyuncuKenarTekelleri(oyuncuId) {
+    const tekeller = [];
+    for (let s = 0; s < kenarGruplari.length; s++) {
+      const grup = kenarGruplari[s];
+      if (grup.length > 0 && grup.every(id => mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli)) {
+        tekeller.push(s);
       }
     }
     return tekeller;
@@ -283,7 +363,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
 
   function kiraHesapla(kareId) {
     const m = mulkler[kareId];
-    if (!m || m.sahip === null) return 0;
+    if (!m || m.sahip === null || m.ipotekli || (m.kesintiTur || 0) > 0) return 0;
     const k = kareGetir(kareId);
     const festCarpan = festival.kare === kareId ? festival.carpan : 1;
 
@@ -326,7 +406,8 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     if (!o || o.iflas) return 0;
     let varlik = o.para;
     for (const id of oyuncuMulkleri(oyuncuId)) {
-      varlik += toplamYatirim(id);
+      const m = mulkler[id];
+      varlik += m.ipotekli ? Math.round(toplamYatirim(id) * 0.5) : toplamYatirim(id);
     }
     return varlik;
   }
@@ -339,23 +420,50 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
 
   function paraDegistir(id, delta) {
     const o = oyuncular[id];
-    if (!o) return { yeniPara: 0, delta: 0, satilanlar: [], iflas: true };
+    if (!o) return { yeniPara: 0, delta: 0, ipoteklenenler: [], satilanlar: [], iflas: true };
 
     const degisim = Math.round(delta);
     o.para += degisim;
+    const ipoteklenenler = [];
     const satilanlar = [];
 
-    // Bakiye negatifse en ucuz mülklerden başlayarak %65 değerle otomatik sat
+    // 1) Bakiye negatifse önce ipoteksiz mülkleri en ucuzundan ipotek et
+    while (o.para < 0) {
+      const ipoteksiz = oyuncuMulkleri(id).filter(kId => !mulkler[kId].ipotekli);
+      if (ipoteksiz.length === 0) break;
+
+      ipoteksiz.sort((a, b) => ipotekDegeri(a) - ipotekDegeri(b));
+      const enUcuzId = ipoteksiz[0];
+      const tutar = ipotekDegeri(enUcuzId);
+
+      o.para += tutar;
+      mulkler[enUcuzId].ipotekli = true;
+      if (festival.kare === enUcuzId) {
+        festival = { kare: null, carpan: 1 };
+      }
+
+      ipoteklenenler.push({
+        kareId: enUcuzId,
+        ad: kareGetir(enUcuzId).ad,
+        tutar,
+      });
+    }
+
+    // 2) Hâlâ negatifse kalan mülkleri en ucuzundan sat
     while (o.para < 0) {
       const sahipOlunan = oyuncuMulkleri(id);
       if (sahipOlunan.length === 0) break;
 
-      sahipOlunan.sort((a, b) => satisDegeri(a) - satisDegeri(b));
+      const degerHesap = (kId) => mulkler[kId].ipotekli
+        ? Math.round(toplamYatirim(kId) * 0.25)
+        : satisDegeri(kId);
+
+      sahipOlunan.sort((a, b) => degerHesap(a) - degerHesap(b));
       const enUcuzId = sahipOlunan[0];
-      const deger = satisDegeri(enUcuzId);
+      const deger = degerHesap(enUcuzId);
 
       o.para += deger;
-      mulkler[enUcuzId] = { sahip: null, seviye: 0 };
+      mulkler[enUcuzId] = { sahip: null, seviye: 0, ipotekli: false, kesintiTur: 0 };
       if (festival.kare === enUcuzId) {
         festival = { kare: null, carpan: 1 };
       }
@@ -373,8 +481,9 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       o.ormanTur = 0;
       o.ucakHazir = false;
       o.ciftSayac = 0;
+      o.kiraKalkan = false;
       for (const mId of oyuncuMulkleri(id)) {
-        mulkler[mId] = { sahip: null, seviye: 0 };
+        mulkler[mId] = { sahip: null, seviye: 0, ipotekli: false, kesintiTur: 0 };
         if (festival.kare === mId) festival = { kare: null, carpan: 1 };
       }
     }
@@ -382,6 +491,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     return {
       yeniPara: o.para,
       delta: degisim,
+      ipoteklenenler,
       satilanlar,
       iflas: o.iflas,
     };
@@ -405,6 +515,19 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
         kazanan = { id: o.id, sebep: 'Turizm Kralı!' };
         return kazanan;
       }
+      if (oyuncuKenarTekelleri(o.id).length >= 1) {
+        kazanan = { id: o.id, sebep: 'Kenar Tekeli!' };
+        return kazanan;
+      }
+    }
+
+    if (turSayisi > MAX_TUR && ayakta.length > 0) {
+      const lider = [...ayakta].sort((a, b) => {
+        const fark = oyuncuVarlik(b.id) - oyuncuVarlik(a.id);
+        return fark !== 0 ? fark : b.para - a.para;
+      })[0];
+      kazanan = { id: lider.id, sebep: 'Sermaye Zaferi!' };
+      return kazanan;
     }
 
     return null;
@@ -520,11 +643,11 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
 
   function festivalKur(kareId, oyuncuId = null) {
     const m = mulkler[kareId];
-    if (!m || m.sahip === null) return { basarili: false };
+    if (!m || m.sahip === null || m.ipotekli) return { basarili: false };
     if (oyuncuId !== null && m.sahip !== oyuncuId) return { basarili: false };
 
     if (festival.kare === kareId) {
-      festival.carpan = Math.min(4, festival.carpan + 1);
+      festival.carpan = Math.min(5, festival.carpan + 1);
     } else {
       festival = { kare: kareId, carpan: 2 };
     }
@@ -584,9 +707,9 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       return secenekler;
     }
 
-    // Kendi mülkü: Konak altıysa Konak'a kadar, Konak ise Otel (4) yapılabilir
+    // Kendi mülkü: İpotekliyse önce ipotek kaldırılmalı; Konak altıysa Konak'a kadar, Konak ise Otel (4) yapılabilir
     if (m.sahip === oyuncuId) {
-      if (m.seviye >= 4) return [];
+      if (m.ipotekli || m.seviye >= 4) return [];
       const secenekler = [];
       if (m.seviye === 3) {
         const maliyet = seviyeMaliyeti(kareId, 4);
@@ -655,22 +778,101 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     };
   }
 
+  function ipotekEt(oyuncuId, kareId) {
+    const o = oyuncular[oyuncuId];
+    const m = mulkler[kareId];
+    if (!o || o.iflas || !m || m.sahip !== oyuncuId || m.ipotekli) {
+      return { basarili: false, tutar: 0, yeniPara: o?.para ?? 0 };
+    }
+    const tutar = ipotekDegeri(kareId);
+    m.ipotekli = true;
+    if (festival.kare === kareId) {
+      festival = { kare: null, carpan: 1 };
+    }
+    o.para += tutar;
+    return { basarili: true, tutar, yeniPara: o.para };
+  }
+
+  function ipotekKaldir(oyuncuId, kareId) {
+    const o = oyuncular[oyuncuId];
+    const m = mulkler[kareId];
+    if (!o || o.iflas || !m || m.sahip !== oyuncuId || !m.ipotekli) {
+      return { basarili: false, bedel: 0, yeniPara: o?.para ?? 0, kazanan };
+    }
+    const bedel = ipotekAcmaBedeli(kareId);
+    if (o.para < bedel) {
+      return { basarili: false, bedel, yeniPara: o.para, kazanan };
+    }
+    o.para -= bedel;
+    m.ipotekli = false;
+    kazananKontrol();
+    return { basarili: true, bedel, yeniPara: o.para, kazanan };
+  }
+
+  function mulkSat(oyuncuId, kareId) {
+    const o = oyuncular[oyuncuId];
+    const m = mulkler[kareId];
+    if (!o || o.iflas || !m || m.sahip !== oyuncuId) {
+      return { basarili: false, deger: 0, yeniPara: o?.para ?? 0 };
+    }
+    const deger = m.ipotekli
+      ? Math.round(toplamYatirim(kareId) * 0.25)
+      : satisDegeri(kareId);
+    o.para += deger;
+    mulkler[kareId] = { sahip: null, seviye: 0, ipotekli: false, kesintiTur: 0 };
+    if (festival.kare === kareId) {
+      festival = { kare: null, carpan: 1 };
+    }
+    return { basarili: true, deger, yeniPara: o.para };
+  }
+
+  function kesintiUygula(hedefKareId, sure = 2) {
+    const m = mulkler[hedefKareId];
+    if (!m || m.sahip === null) return { basarili: false };
+    m.kesintiTur = Math.max(1, Math.round(sure));
+    return { basarili: true, kareId: hedefKareId, sure: m.kesintiTur, sahip: m.sahip };
+  }
+
+  function takasUygula(oyuncuId, kendiKareId, rakipKareId) {
+    const o = oyuncular[oyuncuId];
+    const kendi = mulkler[kendiKareId];
+    const rakip = mulkler[rakipKareId];
+    if (!o || o.iflas || !kendi || !rakip) return { basarili: false };
+    if (kendi.sahip !== oyuncuId) return { basarili: false };
+    if (rakip.sahip === null || rakip.sahip === oyuncuId) return { basarili: false };
+    if (kendi.seviye >= 4 || rakip.seviye >= 4) return { basarili: false };
+
+    const eskiRakip = rakip.sahip;
+    kendi.sahip = eskiRakip;
+    rakip.sahip = oyuncuId;
+    kazananKontrol();
+
+    return { basarili: true, kendiKareId, rakipKareId, eskiRakip, kazanan };
+  }
+
   function kiraOde(odeyenId, kareId) {
     const m = mulkler[kareId];
     if (!m || m.sahip === null || m.sahip === odeyenId) {
-      return { kira: 0, gercekOdenen: 0, sahip: m?.sahip ?? null, odeyenSonuc: null, sahipSonuc: null, kazanan };
+      return { kira: 0, gercekOdenen: 0, sahip: m?.sahip ?? null, odeyenSonuc: null, sahipSonuc: null, kalkanKullanildi: false, kazanan };
     }
 
     const sahip = m.sahip;
-    const kira = kiraHesapla(kareId);
-    const odeyenOncekiVarlik = Math.max(0, oyuncular[odeyenId].para + oyuncuMulkleri(odeyenId).reduce((t, id) => t + satisDegeri(id), 0));
+    let kira = kiraHesapla(kareId);
+    let kalkanKullanildi = false;
+    if (kira > 0 && oyuncular[odeyenId]?.kiraKalkan) {
+      kira = Math.round(kira * 0.5);
+      oyuncular[odeyenId].kiraKalkan = false;
+      kalkanKullanildi = true;
+    }
+
+    const odeyenOncekiVarlik = Math.max(0, oyuncular[odeyenId].para + oyuncuMulkleri(odeyenId).reduce((t, id) => t + likiditeDegeri(id), 0));
     const gercekOdenen = Math.min(kira, odeyenOncekiVarlik);
 
-    const odeyenSonuc = paraDegistir(odeyenId, -kira);
+    const odeyenSonuc = kira > 0 ? paraDegistir(odeyenId, -kira) : null;
     const sahipSonuc = gercekOdenen > 0 ? paraDegistir(sahip, gercekOdenen) : null;
     kazananKontrol();
 
-    return { kira, gercekOdenen, sahip, odeyenSonuc, sahipSonuc, kazanan };
+    return { kira, gercekOdenen, sahip, odeyenSonuc, sahipSonuc, kalkanKullanildi, kazanan };
   }
 
   function devral(oyuncuId, kareId) {
@@ -682,6 +884,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     const alanSonuc = paraDegistir(oyuncuId, -bedel);
     const satanSonuc = paraDegistir(eskiSahip, bedel);
     m.sahip = oyuncuId;
+    m.ipotekli = false;
     kazananKontrol();
 
     return {
@@ -727,7 +930,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       let toplamAlinan = 0;
       for (const diger of oyuncular) {
         if (diger.id === oyuncuId || diger.iflas) continue;
-        const maxVerebilir = Math.max(0, diger.para + oyuncuMulkleri(diger.id).reduce((t, id) => t + satisDegeri(id), 0));
+        const maxVerebilir = Math.max(0, diger.para + oyuncuMulkleri(diger.id).reduce((t, id) => t + likiditeDegeri(id), 0));
         const verilen = Math.min(kart.tutar, maxVerebilir);
         const sonuc = paraDegistir(diger.id, -kart.tutar);
         toplamAlinan += verilen;
@@ -774,6 +977,11 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       return { kart, hareketSonuc, kazanan };
     }
 
+    if (kart.tur === 'kalkan') {
+      o.kiraKalkan = true;
+      return { kart, kalkan: true, kazanan };
+    }
+
     return { kart, kazanan };
   }
 
@@ -789,7 +997,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
           tur: 'kose',
           aksiyon: 'festival',
           kare: k,
-          uygunMulkler: oyuncuMulkleri(oyuncuId),
+          uygunMulkler: oyuncuMulkleri(oyuncuId).filter(id => !mulkler[id]?.ipotekli),
         };
       }
       if (k.id === HAVALIMANI_KARE) return { tur: 'kose', aksiyon: 'havalimani', kare: k };
@@ -833,12 +1041,19 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
 
   function siradakiOyuncu() {
     if (oyuncular[aktifOyuncu]) oyuncular[aktifOyuncu].ciftSayac = 0;
+    const n = oyuncular.length;
+    const mesafe = (id) => (id - ilkOyuncu + n) % n;
 
-    for (let i = 1; i <= oyuncular.length; i++) {
-      const aday = (aktifOyuncu + i) % oyuncular.length;
-      if (aday <= aktifOyuncu) turSayisi++;
+    for (let i = 1; i <= n; i++) {
+      const aday = (aktifOyuncu + i) % n;
       if (!oyuncular[aday].iflas) {
+        if (mesafe(aday) <= mesafe(aktifOyuncu)) turSayisi++;
         aktifOyuncu = aday;
+        for (const m of Object.values(mulkler)) {
+          if (m.sahip === aktifOyuncu && m.kesintiTur > 0) {
+            m.kesintiTur -= 1;
+          }
+        }
         return aktifOyuncu;
       }
     }
@@ -851,7 +1066,14 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     const k = kareGetir(kareId);
     if (!k || k.tur !== 'mulk') return false;
     const grup = renkGruplari.get(k.renk) || [];
-    return grup.every(id => id === kareId || mulkler[id]?.sahip === oyuncuId);
+    return grup.every(id => id === kareId || (mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli));
+  }
+
+  function kenarTekeliTamamlarMi(oyuncuId, kareId) {
+    const kenar = Math.floor(kareId / 8);
+    const grup = kenarGruplari[kenar];
+    if (!grup || !grup.includes(kareId)) return false;
+    return grup.every(id => id === kareId || (mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli));
   }
 
   function rakipTekeliEngellerMi(oyuncuId, kareId) {
@@ -863,7 +1085,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     return digerSahipler.every(s => s === digerSahipler[0]);
   }
 
-  function botKararVer({ tip, oyuncuId, kareId = null }) {
+  function botKararVer({ tip, oyuncuId, kareId = null, hedefler = null }) {
     const o = oyuncular[oyuncuId];
     if (!o || o.iflas) return { aksiyon: 'pas' };
 
@@ -882,6 +1104,11 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       const k = kareGetir(kareId);
       const secenekler = yukseltmeSecenekleri(oyuncuId, kareId).filter(s => s.karsilanabilir);
       if (secenekler.length === 0) return { al: false };
+
+      // Kenar tekeli ile anında zafer!
+      if (kenarTekeliTamamlarMi(oyuncuId, kareId)) {
+        return { al: true, hedefSeviye: 0 };
+      }
 
       const yuksekDeger = fiyat(kareId) >= 240
         || tekelTamamlarMi(oyuncuId, kareId)
@@ -931,6 +1158,9 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     if (tip === 'devral' && kareId !== null) {
       if (!satinAlinabilirMi(oyuncuId, kareId)) return { devral: false };
       const bedel = satinAlmaBedeli(kareId);
+      if (kenarTekeliTamamlarMi(oyuncuId, kareId)) {
+        return { devral: true, bedel };
+      }
       const kritik = tekelTamamlarMi(oyuncuId, kareId) || rakipTekeliEngellerMi(oyuncuId, kareId);
       const rezerv = kritik ? 80 : BOT_REZERV + 60;
       if (o.para - bedel >= rezerv) {
@@ -939,9 +1169,9 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
       return { devral: false };
     }
 
-    // 5) Çay Festivali mülk seçimi (en yüksek kiralı mülk)
+    // 5) Çay Festivali mülk seçimi (en yüksek kiralı ipoteksiz mülk)
     if (tip === 'festival') {
-      const liste = oyuncuMulkleri(oyuncuId);
+      const liste = oyuncuMulkleri(oyuncuId).filter(id => !mulkler[id]?.ipotekli);
       if (liste.length === 0) return { kareId: null };
       liste.sort((a, b) => {
         const kiraFark = kiraHesapla(b) - kiraHesapla(a);
@@ -952,13 +1182,32 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
 
     // 6) Havalimanı uçuş hedefi seçimi
     if (tip === 'havalimani') {
-      // a) 4. gezi karesiyle anında Turizm Kralı zaferi!
+      // a) Kenar tekeli ile anında zafer!
+      for (const grup of kenarGruplari) {
+        const eksik = grup.filter(id => !(mulkler[id]?.sahip === oyuncuId && !mulkler[id]?.ipotekli));
+        if (eksik.length === 1) {
+          const hedef = eksik[0];
+          const m = mulkler[hedef];
+          if (m.sahip === null && o.para >= fiyat(hedef)) {
+            return { hedefKare: hedef };
+          }
+          if (m.sahip !== null && m.sahip !== oyuncuId) {
+            const bedel = satinAlmaBedeli(hedef);
+            const kira = kiraHesapla(hedef);
+            if (bedel !== null && o.para >= kira + bedel) {
+              return { hedefKare: hedef };
+            }
+          }
+        }
+      }
+
+      // b) 4. gezi karesiyle anında Turizm Kralı zaferi!
       if (oyuncuGeziSayisi(oyuncuId) === geziKareleri.length - 1) {
         const sonGezi = geziKareleri.find(id => mulkler[id]?.sahip === null && o.para >= fiyat(id));
         if (sonGezi !== undefined) return { hedefKare: sonGezi };
       }
 
-      // b) Renk tekelini tamamlayacak sahipsiz mülk
+      // c) Renk tekelini tamamlayacak sahipsiz mülk
       for (const [, grup] of renkGruplari.entries()) {
         const boslar = grup.filter(id => mulkler[id]?.sahip === null);
         if (boslar.length === 1 && tekelTamamlarMi(oyuncuId, boslar[0]) && o.para >= fiyat(boslar[0]) + 40) {
@@ -966,7 +1215,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
         }
       }
 
-      // c) Renk tekelini tamamlayacak devralınabilir rakip mülkü
+      // d) Renk tekelini tamamlayacak devralınabilir rakip mülkü
       for (const [, grup] of renkGruplari.entries()) {
         for (const id of grup) {
           if (mulkler[id]?.sahip !== null && mulkler[id]?.sahip !== oyuncuId && tekelTamamlarMi(oyuncuId, id)) {
@@ -979,7 +1228,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
         }
       }
 
-      // d) En yüksek değerli alınabilir sahipsiz mülk/gezi
+      // e) En yüksek değerli alınabilir sahipsiz mülk/gezi
       const sahipsizler = Object.entries(mulkler)
         .filter(([, m]) => m.sahip === null)
         .map(([idStr]) => Number(idStr))
@@ -987,22 +1236,83 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
         .sort((a, b) => fiyat(b) - fiyat(a));
       if (sahipsizler.length > 0) return { hedefKare: sahipsizler[0] };
 
-      // e) Kendi yüksek kiralı mülkü varsa Çay Festivali'ne uç
+      // f) Kendi yüksek kiralı mülkü varsa Çay Festivali'ne uç
       const kendiMulkleri = oyuncuMulkleri(oyuncuId);
       if (kendiMulkleri.some(id => kiraHesapla(id) >= 180)) {
         return { hedefKare: FESTIVAL_KARE };
       }
 
-      // f) Otel yapabileceği Konak varsa oraya uç
+      // g) Otel yapabileceği Konak varsa oraya uç
       const otelAdayi = kendiMulkleri.find(
         id => kareGetir(id).tur === 'mulk'
+          && !mulkler[id].ipotekli
           && mulkler[id].seviye === 3
           && o.para >= seviyeMaliyeti(id, 4) + 100
       );
       if (otelAdayi !== undefined) return { hedefKare: otelAdayi };
 
-      // g) Güvenli nakit desteği: Başlangıç (+300 BİN)
+      // h) Güvenli nakit desteği: Başlangıç (+400 BİN)
       return { hedefKare: BASLANGIC_KARE };
+    }
+
+    // 7) Fırtına Elektrik Kesintisi: rakibin en yüksek kiralı mülkünü seç
+    if (tip === 'kesinti') {
+      const adaylar = hedefler ?? Object.entries(mulkler)
+        .filter(([, m]) => m.sahip !== null && m.sahip !== oyuncuId && !m.ipotekli && !(m.kesintiTur > 0))
+        .map(([idStr]) => Number(idStr));
+      if (adaylar.length === 0) return { kareId: null };
+      const sirali = [...adaylar].sort((a, b) => {
+        const fark = kiraHesapla(b) - kiraHesapla(a);
+        return fark !== 0 ? fark : fiyat(b) - fiyat(a);
+      });
+      return { kareId: sirali[0] };
+    }
+
+    // 8) Tapu Takası: en ucuz tekel-dışı kendi mülkünü rakibin en değerli mülküyle değiştir
+    if (tip === 'takas') {
+      const kendi = oyuncuMulkleri(oyuncuId).filter(id => mulkler[id].seviye < 4);
+      const rakip = Object.entries(mulkler)
+        .filter(([, m]) => m.sahip !== null && m.sahip !== oyuncuId && m.seviye < 4)
+        .map(([idStr]) => Number(idStr));
+      if (kendi.length === 0 || rakip.length === 0) return { takas: false };
+
+      kendi.sort((a, b) => {
+        const aTekel = renkTekeliMi(oyuncuId, a) ? 1 : 0;
+        const bTekel = renkTekeliMi(oyuncuId, b) ? 1 : 0;
+        if (aTekel !== bTekel) return aTekel - bTekel;
+        return toplamYatirim(a) - toplamYatirim(b);
+      });
+      rakip.sort((a, b) => {
+        const fark = kiraHesapla(b) - kiraHesapla(a);
+        return fark !== 0 ? fark : toplamYatirim(b) - toplamYatirim(a);
+      });
+
+      const verilecek = kendi[0];
+      const alinacak = rakip[0];
+      const degerli = toplamYatirim(alinacak) > toplamYatirim(verilecek)
+        || kiraHesapla(alinacak) > kiraHesapla(verilecek)
+        || tekelTamamlarMi(oyuncuId, alinacak)
+        || kenarTekeliTamamlarMi(oyuncuId, alinacak);
+      if (!degerli) return { takas: false };
+      return { takas: true, kendiKareId: verilecek, rakipKareId: alinacak };
+    }
+
+    // 9) Borç kurtarma: önce tekel-dışı en ucuz mülkü ipotek et, yoksa en ucuzunu sat
+    if (tip === 'borc') {
+      const secenekler = borcSecenekleri(oyuncuId);
+      if (secenekler.length === 0) return { islem: 'otomatik' };
+      const ipoteksiz = secenekler.filter(s => !s.ipotekli);
+      if (ipoteksiz.length > 0) {
+        ipoteksiz.sort((a, b) => {
+          const aTekel = renkTekeliMi(oyuncuId, a.kareId) ? 1 : 0;
+          const bTekel = renkTekeliMi(oyuncuId, b.kareId) ? 1 : 0;
+          if (aTekel !== bTekel) return aTekel - bTekel;
+          return a.ipotekDeger - b.ipotekDeger;
+        });
+        return { islem: 'ipotek', kareId: ipoteksiz[0].kareId };
+      }
+      secenekler.sort((a, b) => a.satDeger - b.satDeger);
+      return { islem: 'sat', kareId: secenekler[0].kareId };
     }
 
     return { aksiyon: 'pas' };
@@ -1011,11 +1321,13 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
   // ---------- Durum Alışverişi (sunucu <-> ekran) ----------
 
   function durumAl() {
-    return structuredClone({ oyuncular, mulkler, festival, aktifOyuncu, turSayisi, kazanan });
+    return structuredClone({ oyuncular, mulkler, festival, aktifOyuncu, ilkOyuncu, turSayisi, kazanan });
   }
 
   function durumYukle(durum) {
-    ({ oyuncular, mulkler, festival, aktifOyuncu, turSayisi, kazanan } = structuredClone(durum));
+    const kopya = structuredClone(durum);
+    ({ oyuncular, mulkler, festival, aktifOyuncu, turSayisi, kazanan } = kopya);
+    ilkOyuncu = Number.isInteger(kopya.ilkOyuncu) ? kopya.ilkOyuncu : aktifOyuncu;
   }
 
   // ---------- Dışa Aktarılan API ----------
@@ -1030,6 +1342,7 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     get kazanan() { return kazanan; },
     get renkGruplari() { return renkGruplari; },
     get geziKareleri() { return geziKareleri; },
+    get kenarGruplari() { return kenarGruplari; },
 
     oyuncuGetir: id => oyuncular[id] ?? null,
     mulkGetir: kareId => mulkler[kareId] ?? null,
@@ -1044,10 +1357,14 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     aralikMaliyeti,
     toplamYatirim,
     satisDegeri,
+    ipotekDegeri,
+    ipotekAcmaBedeli,
+    borcSecenekleri,
     oyuncuMulkleri,
     oyuncuGeziSayisi,
     renkTekeliMi,
     oyuncuRenkTekelleri,
+    oyuncuKenarTekelleri,
     kiraHesapla,
     satinAlmaBedeli,
     satinAlinabilirMi,
@@ -1076,10 +1393,15 @@ export function oyunMotoruOlustur({ OY, KARELER, rastgele = Math.random }) {
     ucaklaUc,
     sansCek,
     sansUygula,
+    kesintiUygula,
+    takasUygula,
 
-    // Mülk İşlemleri & Vergi
+    // Mülk İşlemleri, İpotek & Vergi
     satinAl,
     yukselt,
+    ipotekEt,
+    ipotekKaldir,
+    mulkSat,
     kiraOde,
     devral,
     vergiOde,

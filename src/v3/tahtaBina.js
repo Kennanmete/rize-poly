@@ -1,5 +1,6 @@
-import { masayaOde } from './masaOdeme.js';
+import { masayaOde, masadaKiraOde } from './masaOdeme.js';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KARELER, kare, yerel, yapiNokta } from './tahtaVeri.js';
 import { insaBaslat } from './insaEfekt.js';
 
@@ -13,6 +14,8 @@ const PI = Math.PI;
 const YAPI_TURLERI = new Set(['mulk', 'gezi']);
 const SERIT_GEO = new THREE.BoxGeometry(1.16, 0.026, 0.095);
 const TEKEL_ALTIN = new THREE.Color('#e6b65c');
+const IPOTEK_RENK = new THREE.Color('#3a464d');
+const KESINTI_RENK = new THREE.Color('#5d8fa8');
 
 // 4 kenarda tum seviyeleri (0..4) ve 4 oyuncu rengini gosteren vitrin dagilimi
 const ORNEK_DAGILIM = [
@@ -38,70 +41,6 @@ const ORNEK_DAGILIM = [
   [29, 0, 2],  // Rize Kalesi: Fadime, 2 Ev
   [31, 2, 4],  // Rize Merkez: Dursun, Otel
 ];
-
-function festivalRozetDoku(carpan) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-
-  const cx = 128;
-  const cy = 128;
-
-  // Dis yumusak sicak hale
-  const halo = ctx.createRadialGradient(cx, cy, 62, cx, cy, 124);
-  halo.addColorStop(0, 'rgba(244, 198, 98, 0.50)');
-  halo.addColorStop(0.6, 'rgba(196, 62, 52, 0.18)');
-  halo.addColorStop(1, 'rgba(196, 62, 52, 0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 124, 0, PI * 2);
-  ctx.fill();
-
-  // Eskitilmis pirinc dis cerceve
-  const brass = ctx.createLinearGradient(36, 36, 220, 220);
-  brass.addColorStop(0, '#f4d98c');
-  brass.addColorStop(0.45, '#c99838');
-  brass.addColorStop(0.75, '#8f6520');
-  brass.addColorStop(1, '#e6c26c');
-  ctx.fillStyle = brass;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 94, 0, PI * 2);
-  ctx.fill();
-
-  // Koyu kirmizi / bordo madalyon ici
-  const crimson = ctx.createRadialGradient(cx - 18, cy - 22, 12, cx, cy, 82);
-  crimson.addColorStop(0, '#cf3e38');
-  crimson.addColorStop(0.65, '#8c1d1c');
-  crimson.addColorStop(1, '#571012');
-  ctx.fillStyle = crimson;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 80, 0, PI * 2);
-  ctx.fill();
-
-  // Ince ic pirinc halka
-  ctx.strokeStyle = 'rgba(244, 217, 140, 0.78)';
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 71, 0, PI * 2);
-  ctx.fillStyle = 'transparent';
-  ctx.stroke();
-
-  // Carpan yazisi (×2 / ×3)
-  ctx.font = '800 84px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(35, 8, 8, 0.65)';
-  ctx.fillText(`×${carpan}`, cx + 3, cy + 7);
-  ctx.fillStyle = '#fff2c9';
-  ctx.fillText(`×${carpan}`, cx, cy + 4);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
 
 export function binaSistemi({ masa, glb, M, OY }) {
   const kok = glb?.scene ?? glb ?? null;
@@ -150,6 +89,8 @@ export function binaSistemi({ masa, glb, M, OY }) {
   const seritler = new Map();
   const animler = new Map();
   const tekelKareler = new Set();
+  const ipotekKareler = new Set();
+  const kesintiKareler = new Set();
   const geciciRenk = new THREE.Color();
   let tekelZaman = 0;
 
@@ -163,9 +104,38 @@ export function binaSistemi({ masa, glb, M, OY }) {
   function seritTekelAyarla(serit, dalga) {
     const sahipRenk = OY[serit.userData.sahip]?.c ?? '#ffffff';
     const karisim = 0.55 + 0.35 * dalga;
+    serit.material.color.set(sahipRenk);
     geciciRenk.set(sahipRenk).lerp(TEKEL_ALTIN, karisim);
     serit.material.emissive.copy(geciciRenk);
     serit.material.emissiveIntensity = 0.45 + 0.30 * dalga;
+  }
+
+  function seritIpotekAyarla(serit) {
+    serit.material.color.copy(IPOTEK_RENK);
+    serit.material.emissive.copy(IPOTEK_RENK);
+    serit.material.emissiveIntensity = 0.04;
+  }
+
+  function seritKesintiAyarla(serit, dalga) {
+    const taban = ipotekKareler.has(serit.userData.kareId)
+      ? IPOTEK_RENK
+      : (OY[serit.userData.sahip]?.c ?? '#ffffff');
+    geciciRenk.set(taban).lerp(KESINTI_RENK, 0.55 + 0.35 * dalga);
+    serit.material.color.copy(geciciRenk);
+    serit.material.emissive.copy(KESINTI_RENK);
+    serit.material.emissiveIntensity = 0.30 + 0.38 * dalga;
+  }
+
+  function seritDurumUygula(id, serit, dalga) {
+    if (kesintiKareler.has(id)) {
+      seritKesintiAyarla(serit, dalga);
+    } else if (ipotekKareler.has(id)) {
+      seritIpotekAyarla(serit);
+    } else if (tekelKareler.has(id)) {
+      seritTekelAyarla(serit, dalga);
+    } else {
+      seritNormalAyarla(serit);
+    }
   }
 
   function seritOlustur(id, sahip) {
@@ -185,10 +155,8 @@ export function binaSistemi({ masa, glb, M, OY }) {
     serit.rotation.y = kare(id).r * (PI / 2);
     serit.castShadow = false;
     serit.receiveShadow = true;
-    if (tekelKareler.has(id)) {
-      const dalga = 0.5 + 0.5 * Math.sin(tekelZaman * 2.6);
-      seritTekelAyarla(serit, dalga);
-    }
+    const dalga = 0.5 + 0.5 * Math.sin(tekelZaman * 2.6);
+    seritDurumUygula(id, serit, dalga);
     masa.add(serit);
     seritler.set(id, serit);
     return serit;
@@ -204,19 +172,41 @@ export function binaSistemi({ masa, glb, M, OY }) {
     }
     const dalga = 0.5 + 0.5 * Math.sin(tekelZaman * 2.6);
     for (const [id, serit] of seritler) {
-      if (tekelKareler.has(id)) {
-        seritTekelAyarla(serit, dalga);
-      } else {
-        seritNormalAyarla(serit);
-      }
+      seritDurumUygula(id, serit, dalga);
     }
   }
 
-  // Cay Festivali (×2 / ×3) yuzen madalyon + sicak pirinc halka isaretcisi
+  function durumIsaretGuncelle(ipotekSet, kesintiSet) {
+    ipotekKareler.clear();
+    kesintiKareler.clear();
+    if (ipotekSet && typeof ipotekSet[Symbol.iterator] === 'function') {
+      for (const rawId of ipotekSet) {
+        const id = Number(rawId);
+        if (Number.isInteger(id)) ipotekKareler.add(id);
+      }
+    }
+    if (kesintiSet && typeof kesintiSet[Symbol.iterator] === 'function') {
+      for (const rawId of kesintiSet) {
+        const id = Number(rawId);
+        if (Number.isInteger(id)) kesintiKareler.add(id);
+      }
+    }
+    const dalga = 0.5 + 0.5 * Math.sin(tekelZaman * 2.6);
+    for (const [id, serit] of seritler) {
+      seritDurumUygula(id, serit, dalga);
+    }
+  }
+
+  // Cay Festivali (×2..×5) 3D susleme (ozel_sus.glb -> festival_sus) + fiyat bandi cerceve susu
   const festivalGrup = new THREE.Group();
   festivalGrup.name = 'cay_festivali_isaret';
   festivalGrup.visible = false;
 
+  const festSusKok = new THREE.Group();
+  festSusKok.name = 'cay_festivali_sus_kok';
+  festivalGrup.add(festSusKok);
+
+  // GLB yuklenene kadar temiz yedek halka
   const festHalkaMat = new THREE.MeshStandardMaterial({
     color: '#e6b84c',
     emissive: '#c84b31',
@@ -230,58 +220,187 @@ export function binaSistemi({ masa, glb, M, OY }) {
   );
   festHalka.rotation.x = PI / 2;
   festHalka.position.y = 0.04;
-  festivalGrup.add(festHalka);
+  festSusKok.add(festHalka);
 
-  const festRozetMat = new THREE.SpriteMaterial({
+  let festModel = null;
+  const festSalinanlar = [];
+
+  new GLTFLoader().loadAsync('/models/ozel_sus.glb').then((gltf) => {
+    const sahne = gltf?.scene;
+    if (!sahne) return;
+    let sablon = sahne.getObjectByName('festival_sus');
+    if (!sablon) {
+      sahne.traverse((c) => {
+        if (!sablon && c.name && c.name.split('.')[0] === 'festival_sus') sablon = c;
+      });
+    }
+    sablon = sablon || sahne;
+    if (!sablon) return;
+
+    const klon = sablon.clone(true);
+    klon.position.set(0, 0, 0);
+    klon.rotation.set(0, 0, 0);
+    klon.visible = true;
+
+    // Model Blender 10x birimindeyse TEMEL_OLCEK (0.1) uygula, tahta birimindeyse 1.0 koru
+    const kutu = new THREE.Box3().setFromObject(klon);
+    const boyut = new THREE.Vector3();
+    kutu.getSize(boyut);
+    if (Math.max(boyut.x, boyut.z) > 3.0) {
+      klon.scale.multiplyScalar(TEMEL_OLCEK);
+    }
+
+    klon.traverse((c) => {
+      c.visible = true;
+      const ad = (c.name || '').toLowerCase();
+      if (ad.includes('flama') || ad.includes('bayrak') || ad.includes('flag') || ad.includes('bunting')) {
+        festSalinanlar.push({
+          obj: c,
+          bazZ: c.rotation.z,
+          bazX: c.rotation.x,
+          faz: festSalinanlar.length * 0.9,
+        });
+      }
+      if (!c.isMesh) return;
+      const parlayan =
+        ad.includes('fener') ||
+        ad.includes('ampul') ||
+        ad.includes('isik') ||
+        ad.includes('lantern') ||
+        ad.includes('sicak');
+      c.castShadow = !parlayan;
+      c.receiveShadow = true;
+    });
+
+    festSusKok.remove(festHalka);
+    festSusKok.add(klon);
+    festModel = klon;
+  }).catch(() => {});
+
+  // Fiyat bandinin etrafini saran duz 2D festival cercevesi (ortadaki fiyat yazisi %100 acik, 3D engel yok)
+  function festivalCerceveDoku() {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 384;
+    c.height = 152;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    // Dis kiremit-kirmizi suslu cerceve
+    ctx.strokeStyle = 'rgba(182, 54, 38, 0.92)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 364, 132, 16);
+    ctx.stroke();
+
+    // Ic ince sicak altin/pirinc cift cizgi
+    ctx.strokeStyle = 'rgba(226, 178, 86, 0.92)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(19, 19, 346, 114, 10);
+    ctx.stroke();
+
+    // 4 kosede kucuk altin-kiremit sus noktalari (ortadaki fiyata hic dokunmaz)
+    for (const [cx, cy] of [[24, 24], [360, 24], [24, 128], [360, 128]]) {
+      ctx.fillStyle = '#d9a441';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7.5, 0, PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff2cc';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.2, 0, PI * 2);
+      ctx.fill();
+    }
+
+    // Ust ve alt dis kenar boyunca minik flama/isik noktalari
+    for (let i = 0; i < 7; i++) {
+      const px = 60 + i * 44;
+      const renk = i % 2 === 0 ? '#e8b648' : '#c93828';
+      for (const py of [10, 142]) {
+        ctx.fillStyle = renk;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2, 0, PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const festFiyatMat = new THREE.MeshBasicMaterial({
+    map: festivalCerceveDoku(),
     transparent: true,
-    depthTest: true,
+    opacity: 0.95,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
   });
-  const festRozet = new THREE.Sprite(festRozetMat);
-  festRozet.scale.set(0.56, 0.56, 1);
-  festivalGrup.add(festRozet);
+  const festFiyatSus = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.12, 0.44),
+    festFiyatMat,
+  );
+  festFiyatSus.name = 'cay_festivali_fiyat_cerceve';
+  festFiyatSus.rotation.order = 'YXZ';
+  festFiyatSus.rotation.x = -PI / 2;
+  festFiyatSus.castShadow = false;
+  festFiyatSus.receiveShadow = false;
+  festFiyatSus.renderOrder = 6;
+  festFiyatSus.visible = false;
 
+  masa.add(festFiyatSus);
   masa.add(festivalGrup);
 
-  const festDokular = new Map();
   let festivalKare = -1;
   let festivalCarpan = 2;
-  let festivalTabanY = 0.62;
   let festivalZaman = 0;
-
-  function festivalYukseklikGuncelle() {
-    if (festivalKare < 0) return;
-    const mevcut = durum[festivalKare];
-    const binaBoy = mevcut ? MODEL_BOY[mevcut.seviye] * TEMEL_OLCEK : 0.24;
-    festivalTabanY = binaBoy + 0.42;
-    festRozet.position.y = festivalTabanY;
-  }
+  const FEST_POP_SURE = 0.42;
+  let festPopT = FEST_POP_SURE;
 
   function festivalAyarla(kareIdx, carpan = 2) {
     const id = Number(kareIdx);
     if (!Number.isInteger(id) || id < 0 || id >= KARELER.length || !YAPI_TURLERI.has(KARELER[id]?.tur)) {
       festivalKare = -1;
       festivalGrup.visible = false;
+      festFiyatSus.visible = false;
+      festPopT = FEST_POP_SURE;
       return false;
     }
 
-    const c = Math.max(2, Math.min(3, Number(carpan) | 0 || 2));
+    const c = Math.max(2, Math.min(5, Number(carpan) | 0 || 2));
+    // P1-23: Ayni kare icin durum yenilemesinde mevcut festival animasyonunu sifirlama
+    if (festivalKare === id && festivalGrup.visible) {
+      festivalCarpan = c;
+      return true;
+    }
+
     festivalKare = id;
     festivalCarpan = c;
 
-    if (!festDokular.has(c) && typeof document !== 'undefined') {
-      festDokular.set(c, festivalRozetDoku(c));
-    }
-    const doku = festDokular.get(c);
-    if (doku && festRozetMat.map !== doku) {
-      festRozetMat.map = doku;
-      festRozetMat.needsUpdate = true;
-    }
-
+    const k = kare(id);
     const p = yapiNokta(id);
     festivalGrup.position.set(p.x, p.y, p.z);
-    festivalYukseklikGuncelle();
+    festivalGrup.rotation.y = k.r * (PI / 2);
+
+    // Neseli acilis animasyonu (ev susu + duz 2D fiyat cercevesi: 0.01 -> 1.08 -> 1.0)
+    festPopT = 0;
+    festSusKok.scale.setScalar(0.01);
+    festSusKok.rotation.set(0, 0, 0);
     festivalGrup.visible = true;
+
+    if (k?.kose) {
+      festFiyatSus.visible = false;
+    } else {
+      const [fx, fz] = yerel(id, 0, 0.78);
+      festFiyatSus.position.set(fx, 0.034, fz);
+      festFiyatSus.rotation.set(-PI / 2, k.r * (PI / 2), 0);
+      festFiyatSus.scale.set(0.01, 0.01, 1);
+      festFiyatSus.visible = true;
+    }
     return true;
   }
 
@@ -305,7 +424,6 @@ export function binaSistemi({ masa, glb, M, OY }) {
     }
     const vardi = Object.hasOwn(durum, id);
     delete durum[id];
-    if (id === festivalKare) festivalYukseklikGuncelle();
     return vardi || Boolean(eski) || Boolean(eskiSerit);
   }
 
@@ -315,13 +433,37 @@ export function binaSistemi({ masa, glb, M, OY }) {
     for (const id of new Set([...gruplar.keys(), ...seritler.keys()])) sil(id);
     for (const id of Object.keys(durum)) delete durum[id];
     tekelKareler.clear();
+    ipotekKareler.clear();
+    kesintiKareler.clear();
     festivalAyarla(-1);
+  }
+
+  const vurgular = new Map();
+  function kiraVurgu(kareId, buyuk = false) {
+    const id = Number(kareId);
+    const grup = gruplar.get(id);
+    if (!grup) return;
+    const eski = vurgular.get(id);
+    vurgular.set(id, {
+      grup,
+      bazY: eski ? eski.bazY : grup.position.y,
+      bazOlcek: eski ? eski.bazOlcek : grup.scale.clone(),
+      t: 0,
+      sure: buyuk ? 0.56 : 0.44,
+      guc: buyuk ? 1.0 : 0.72,
+    });
   }
 
   let odeme = null;
   function ode(id, tutar, ses, say, teslim) {
     odeme?.cancel();
     odeme = masayaOde(masa, id, tutar, ses, say, teslim);
+    return { cancel() { odeme?.cancel(); odeme = null; } };
+  }
+
+  function kiraOde(kareId, basNokta, bitNokta, tutar, ses, sayOdeyen, damgaCb, kesCb, teslim) {
+    odeme?.cancel();
+    odeme = masadaKiraOde(masa, kareId, basNokta, bitNokta, tutar, ses, sayOdeyen, damgaCb, kesCb, teslim);
     return { cancel() { odeme?.cancel(); odeme = null; } };
   }
 
@@ -378,7 +520,6 @@ export function binaSistemi({ masa, glb, M, OY }) {
     gruplar.set(id, grup);
     seritOlustur(id, s);
     durum[id] = { sahip: s, seviye: lv };
-    if (id === festivalKare) festivalYukseklikGuncelle();
 
     if (anim) {
       const efekt = insaBaslat({
@@ -443,28 +584,104 @@ export function binaSistemi({ masa, glb, M, OY }) {
       }
     }
 
-    if (festivalGrup.visible) {
+    if (vurgular.size > 0) {
       aktif = true;
-      festivalZaman += d;
-      festRozet.position.y = festivalTabanY + Math.sin(festivalZaman * 2.8) * 0.055;
-      const nabiz = 1.0 + Math.sin(festivalZaman * 3.2) * 0.045;
-      festHalka.scale.set(nabiz, nabiz, 1);
-      festHalkaMat.emissiveIntensity = 0.35 + 0.22 * (0.5 + 0.5 * Math.sin(festivalZaman * 3.2));
+      for (const [id, v] of vurgular) {
+        v.t += d;
+        const p = Math.min(1, v.t / v.sure);
+        const s = v.guc;
+        // Squash-stretch + hafif zıplama: önce sıkışır, sonra yükselip büyür, sonra yumuşakça oturur
+        let sx = 1;
+        let sy = 1;
+        let dy = 0;
+        if (p < 0.18) {
+          const u = p / 0.18;
+          sx = 1 + 0.13 * s * u;
+          sy = 1 - 0.14 * s * u;
+        } else if (p < 0.62) {
+          const u = (p - 0.18) / 0.44;
+          const yay = Math.sin(u * Math.PI);
+          sx = 1 + 0.13 * s * (1 - u) - 0.06 * s * yay;
+          sy = 1 - 0.14 * s * (1 - u) + 0.18 * s * yay;
+          dy = 0.28 * s * yay;
+        } else {
+          const u = (p - 0.62) / 0.38;
+          const sal = Math.sin(u * Math.PI) * (1 - u);
+          sx = 1 + 0.08 * s * sal;
+          sy = 1 - 0.09 * s * sal;
+        }
+        v.grup.scale.set(v.bazOlcek.x * sx, v.bazOlcek.y * sy, v.bazOlcek.z * sx);
+        v.grup.position.y = v.bazY + dy;
+        if (p >= 1) {
+          v.grup.scale.copy(v.bazOlcek);
+          v.grup.position.y = v.bazY;
+          vurgular.delete(id);
+        }
+      }
     }
 
-    if (tekelKareler.size > 0) {
-      let tekelAktif = false;
+    if (festivalGrup.visible) {
+      festivalZaman += d;
+
+      let popOlcek = 1.0;
+      if (festPopT < FEST_POP_SURE) {
+        // Yalnizca festival ilk acilirken golge yenilemesi tetiklenir
+        aktif = true;
+        festPopT = Math.min(FEST_POP_SURE, festPopT + d);
+        const p = festPopT / FEST_POP_SURE;
+        if (p < 0.68) {
+          const u = p / 0.68;
+          const e = 1 - (1 - u) * (1 - u) * (1 - u);
+          popOlcek = 0.01 + 1.07 * e;
+        } else {
+          const u = (p - 0.68) / 0.32;
+          const e = u * u * (3 - 2 * u);
+          popOlcek = 1.08 - 0.08 * e;
+        }
+      }
+
+      festSusKok.scale.setScalar(popOlcek);
+      if (festFiyatSus.visible) {
+        festFiyatSus.scale.set(popOlcek, popOlcek, 1);
+        festFiyatMat.opacity = 0.86 + 0.12 * Math.sin(festivalZaman * 3.0);
+      }
+
+      if (festModel) {
+        festSusKok.rotation.z = Math.sin(festivalZaman * 2.1) * 0.018;
+        festSusKok.rotation.x = Math.cos(festivalZaman * 1.65) * 0.012;
+        for (let i = 0; i < festSalinanlar.length; i++) {
+          const s = festSalinanlar[i];
+          s.obj.rotation.z = s.bazZ + Math.sin(festivalZaman * 3.1 + s.faz) * 0.065;
+          s.obj.rotation.x = s.bazX + Math.cos(festivalZaman * 2.4 + s.faz) * 0.035;
+        }
+      } else {
+        const nabiz = 1.0 + Math.sin(festivalZaman * 3.2) * 0.045;
+        festHalka.scale.set(nabiz, nabiz, 1);
+        festHalkaMat.emissiveIntensity = 0.35 + 0.22 * (0.5 + 0.5 * Math.sin(festivalZaman * 3.2));
+      }
+    }
+
+    // P1-24: Tekel ve kesinti yalnizca emisyon rengi degistirir; golge haritasini (aktif) tetiklemez
+    if (tekelKareler.size > 0 || kesintiKareler.size > 0) {
+      let nabizAktif = false;
       const yeniZaman = tekelZaman + d;
       const dalga = 0.5 + 0.5 * Math.sin(yeniZaman * 2.6);
-      for (const id of tekelKareler) {
+      const kesintiDalga = 0.5 + 0.5 * Math.sin(yeniZaman * 4.2);
+      for (const id of kesintiKareler) {
         const serit = seritler.get(id);
         if (!serit) continue;
-        tekelAktif = true;
+        nabizAktif = true;
+        seritKesintiAyarla(serit, kesintiDalga);
+      }
+      for (const id of tekelKareler) {
+        if (kesintiKareler.has(id) || ipotekKareler.has(id)) continue;
+        const serit = seritler.get(id);
+        if (!serit) continue;
+        nabizAktif = true;
         seritTekelAyarla(serit, dalga);
       }
-      if (tekelAktif) {
+      if (nabizAktif) {
         tekelZaman = yeniZaman;
-        aktif = true;
       }
     }
 
@@ -476,12 +693,15 @@ export function binaSistemi({ masa, glb, M, OY }) {
   return {
     durum,
     ode,
+    kiraOde,
+    kiraVurgu,
     kur,
     sil,
     kaldir: sil,
     sifirla,
     festivalAyarla,
     tekelGuncelle,
+    durumIsaretGuncelle,
     yukselt,
     sayim,
     ornekDagit,

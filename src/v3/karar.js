@@ -24,18 +24,28 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     if (!k || k.tur !== 'mulk') return { sahip: false, tamamlayacak: false };
     const grup = motor.renkGruplari.get(k.renk) || [];
     if (grup.length === 0) return { sahip: false, tamamlayacak: false };
-    const sahip = grup.every((id) => motor.mulkGetir(id)?.sahip === oyuncuId);
-    const tamamlayacak = !sahip && grup.every((id) => id === kareId || motor.mulkGetir(id)?.sahip === oyuncuId);
+    const sahip = grup.every((id) => {
+      const m = motor.mulkGetir(id);
+      return m?.sahip === oyuncuId && !m.ipotekli;
+    });
+    const tamamlayacak = !sahip && grup.every((id) => {
+      if (id === kareId) return true;
+      const m = motor.mulkGetir(id);
+      return m?.sahip === oyuncuId && !m.ipotekli;
+    });
     return { sahip, tamamlayacak };
   }
 
   function tahminiKira(oyuncuId, kareId, hedefSeviye) {
     const k = KARELER[kareId];
     if (!k) return 0;
+    const mevcut = motor.mulkGetir(kareId);
+    if ((mevcut?.kesintiTur ?? 0) > 0) return 0;
     const festCarpan = motor.festival.kare === kareId ? motor.festival.carpan : 1;
     if (k.tur === 'gezi') {
-      const adet = Math.min(GEZI_KIRA.length, motor.oyuncuGeziSayisi(oyuncuId) + 1);
-      return Math.round(GEZI_KIRA[adet - 1] * festCarpan);
+      const zatenSahip = mevcut?.sahip === oyuncuId && !mevcut?.ipotekli;
+      const adet = Math.min(GEZI_KIRA.length, motor.oyuncuGeziSayisi(oyuncuId) + (zatenSahip ? 0 : 1));
+      return Math.round(GEZI_KIRA[Math.max(0, adet - 1)] * festCarpan);
     }
     if (k.tur === 'mulk') {
       const taban = motor.fiyat(kareId);
@@ -64,43 +74,36 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     });
   }
 
-  // Satın alma / yükseltme kartları
+  // Satın alma / yükseltme kartları (mülkler ve gezi noktaları aynı 3D kart sistemini kullanır)
   function binaKarari(bekleyen, o) {
     const { oyuncuId, tip, kareId, secenekler } = bekleyen;
     const k = KARELER[kareId];
+    const gezi = k.tur === 'gezi';
     const tekel = tekelDurumu(oyuncuId, kareId);
-
-    if (tip === 'satinAl' && k.tur !== 'mulk') {
-      const butonlar = secenekler.map((s) => ({
-        metin: `${s.ad} · ${paraBicimle(s.maliyet)} (Kira ${tahminiKira(oyuncuId, kareId, s.hedefSeviye)})`,
-        deger: s.hedefSeviye,
-        sinif: s.hedefSeviye === 0 ? 'btn-ana' : 'btn-ikincil',
-        pasif: !s.karsilanabilir,
-      }));
-      butonlar.push({ metin: 'Pas', deger: null, sinif: 'btn-ikincil' });
-
-      return ui.aksiyonGoster({
-        baslik: kareAd(kareId),
-        altBaslik: 'GEZİ NOKTASI · SAHİPSİZ',
-        renk: k.renk || OY[oyuncuId].c,
-        aciklama: 'Gezi noktalarını toplayarak kirayı katla; 4 geziyle Turizm Kralı ol!',
-        bilgiler: [
-          ['Taban Fiyat', paraBicimle(motor.fiyat(kareId))],
-          ['Nakit', paraBicimle(o.para), 'vurgu'],
-        ],
-        butonlar,
-      });
-    }
-
     const binaSecenek = binaSecenekleriHazirla(oyuncuId, kareId, secenekler);
     const al = tip === 'satinAl';
-    const tekelVar = al ? tekel.tamamlayacak : tekel.sahip;
+    const tekelVar = !gezi && (al ? tekel.tamamlayacak : tekel.sahip);
+
+    let tekelNot = '';
+    if (gezi) {
+      const mevcutGezi = motor.oyuncuGeziSayisi?.(oyuncuId) ?? 0;
+      tekelNot = mevcutGezi >= 3
+        ? '★ 4/4 TURİZM ZAFERİ!'
+        : `★ GEZİ ${mevcutGezi}/4 (4 = ZAFER)`;
+    } else if (tekelVar) {
+      tekelNot = al ? '★ RENK TEKELİ (×2 KİRA)' : '★ RENK TEKELİ AKTİF (×2 KİRA)';
+    }
+
     return ui.binaAksiyonGoster({
       baslik: kareAd(kareId),
-      altBaslik: al ? 'MÜLK · SAHİPSİZ' : `KENDİ MÜLKÜN · ${SEVIYE_ADLARI[motor.mulkGetir(kareId).seviye]}`,
+      altBaslik: gezi
+        ? 'GEZİ NOKTASI · SAHİPSİZ'
+        : al
+          ? 'MÜLK · SAHİPSİZ'
+          : `KENDİ MÜLKÜN · ${SEVIYE_ADLARI[motor.mulkGetir(kareId).seviye]}`,
       renk: k.renk || OY[oyuncuId].c,
       nakit: o.para,
-      tekelNot: tekelVar ? (al ? '★ RENK TEKELİ (×1.5 KİRA)' : '★ RENK TEKELİ AKTİF (×1.5 KİRA)') : '',
+      tekelNot,
       ekranNokta: () => kareEkranNokta?.(kareId),
       kartSecildi: () => {
         ses?.kartSec?.();
@@ -120,7 +123,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       ['Devralma Bedeli', paraBicimle(bedel), 'vurgu'],
     ];
     if (tekelDurumu(oyuncuId, kareId).tamamlayacak) {
-      bilgiler.push(['★ RENK TEKELİ (×1.5 KİRA)', 'Tamamlanıyor', 'arti']);
+      bilgiler.push([`★ RENK TEKELİ (×${TEKEL_CARPAN} KİRA)`, 'Tamamlanıyor', 'arti']);
     }
     bilgiler.push(['Nakit', paraBicimle(o.para)]);
 
@@ -156,9 +159,60 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       baslik: 'Ormanlık Alan',
       altBaslik: `${o.ad} · ${kalanTur} TUR KALDI`,
       renk: '#4f8a3a',
-      aciklama: 'Çift zar atarak, 100 BİN ödeyerek veya Mazeret Kartı kullanarak çıkabilirsin.',
+      aciklama: 'Çift zar atarak, 100K ödeyerek veya Mazeret Kartı kullanarak çıkabilirsin.',
       bilgiler,
       butonlar,
+    });
+  }
+
+  function borcKarari({ tutar, eksik, mulkler = [] }, o) {
+    const satirlar = mulkler.map((m) => {
+      const k = KARELER[m.kareId] || {};
+      const mm = motor.mulkGetir(m.kareId) || { seviye: 0 };
+      return {
+        ...m,
+        ad: kareAd(m.kareId),
+        renk: k.renk || '#d19b54',
+        seviyeAd: k.tur === 'gezi' ? 'Gezi' : SEVIYE_ADLARI[mm.seviye] ?? 'Arsa',
+      };
+    });
+
+    return ui.borcAksiyonGoster({
+      baslik: 'İflastan Kurtul',
+      altBaslik: `İFLASTAN KURTUL · Eksik: ${paraBicimle(eksik)}`,
+      renk: '#d8473c',
+      aciklama: 'Borcunu kapatmak için mülklerini ipotek edebilir veya satabilirsin.',
+      bilgiler: [
+        ['Borç Tutarı', paraBicimle(tutar)],
+        ['Eksik Nakit', paraBicimle(eksik), 'eksi'],
+        ['Mevcut Nakit', paraBicimle(o.para)],
+      ],
+      mulkler: satirlar,
+    });
+  }
+
+  function takasKarari({ kendiMulkler = [], rakipMulkler = [] }, o) {
+    const hazirla = (idler, sahipGoster) =>
+      idler.map((kId) => {
+        const k = KARELER[kId] || {};
+        const m = motor.mulkGetir(kId) || { seviye: 0, sahip: null };
+        return {
+          kareId: kId,
+          ad: kareAd(kId),
+          renk: k.renk || '#d19b54',
+          seviyeAd: k.tur === 'gezi' ? 'Gezi' : SEVIYE_ADLARI[m.seviye] ?? 'Arsa',
+          kira: motor.kiraHesapla(kId),
+          sahipAd: sahipGoster && m.sahip !== null ? OY[m.sahip]?.ad : '',
+        };
+      });
+
+    return ui.takasAksiyonGoster({
+      baslik: 'Mülk Takası',
+      altBaslik: `${o.ad} · TAKAS`,
+      renk: OY[o.id]?.c || '#d19b54',
+      aciklama: 'Kendi mülklerinden biriyle bir rakip mülkünü takas etmek için her iki sütundan seçim yap.',
+      kendiMulkler: hazirla(kendiMulkler, false),
+      rakipMulkler: hazirla(rakipMulkler, true),
     });
   }
 
@@ -208,6 +262,21 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       cevapla(binaKarari(bekleyen, o));
     } else if (tip === 'devral') {
       cevapla(devralKarari(bekleyen, o), (x) => x === true);
+    } else if (tip === 'borc') {
+      zarButonAyarla(false, 'Borç Öde');
+      cevapla(borcKarari(bekleyen, o), (x) => x || 'otomatik');
+    } else if (tip === 'kesinti') {
+      zarButonAyarla(false, 'Kesinti');
+      yerYaz('⚡ Fırtına Kesintisi · 2 tur kira alamayacak rakip mülke tıkla');
+      secimModu = { tip: 'kesinti', oyuncuId, uygun: bekleyen.hedefler || [], sec: (idx) => yolla(idx) };
+      ui.secimSeridiGoster('⚡ FIRTINA KESİNTİSİ · 2 tur kira alamayacak rakip mülke tıkla', () => {
+        if (secimModu?.tip !== 'kesinti') return;
+        secimModu = null;
+        yolla(null);
+      });
+    } else if (tip === 'takas') {
+      zarButonAyarla(false, 'Takas');
+      cevapla(takasKarari(bekleyen, o), (x) => x || null);
     }
   }
 

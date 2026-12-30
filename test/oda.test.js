@@ -229,9 +229,11 @@ test('sırası kopuk oyuncuya gelince de oyun beklemez', () => {
 
 test('onayı beklenen kopunca kalanların onayı yeter', () => {
   const l = oyun(2);
+  assert.equal(l.kisiler[0].son('olaylar').bekliyor, true);
   onayla([siradaki(l)]);
   const kalan = siradaki(l);
   digeri(l).koptu();
+  assert.deepEqual(kalan.son('sure'), { t: 'sure', no: 1, bekliyor: false, kalanMs: 30000 });
   l.saat.ilerle(30000);
   assert.equal(kalan.sayi('olaylar'), 2);
 });
@@ -247,7 +249,7 @@ test('anahtarla dönen aynı koltuğu ve güncel durumu alır; eski bağlantı k
   assert.equal(b.kapandi, true);
   assert.equal(b2.son('oda').sen, 1);
   assert.equal(b2.son('oda').oyuncular.length, 2);
-  assert.deepEqual(b2.son('olaylar'), { t: 'olaylar', no: 1, olaylar: [], durum: durum(a), kalanMs: 20000 });
+  assert.deepEqual(b2.son('olaylar'), { t: 'olaylar', no: 1, olaylar: [], durum: durum(a), bekliyor: false, kalanMs: 20000 });
   // eski bağlantının geç gelen mesajı ve kapanışı yeni koltuğu etkilemez
   b.yolla({ t: 'basla' });
   b.koptu();

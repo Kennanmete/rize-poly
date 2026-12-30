@@ -127,18 +127,18 @@ test('çift sayacı sıra geçince sıfırlanır', () => {
   assert.equal(bul(atGec(s).olaylar, 'orman').length, 0);
 });
 
-test('başlangıçtan geçmek 200, üstüne inmek 300', () => {
+test('başlangıçtan geçmek 300, üstüne inmek 400', () => {
   const gec = kur(zarlar([1, 3]));
   gec.motor.oyuncular[0].konum = 30;
   const r = atGec(gec);
   assert.deepEqual(tipler(r.olaylar), ['zar', 'yuru', 'para', 'tur']);
-  assert.deepEqual(r.olaylar[2], { tip: 'para', oyuncuId: 0, tutar: 200, sebep: 'gecis' });
-  assert.equal(gec.motor.oyuncular[0].para, 1700);
+  assert.deepEqual(r.olaylar[2], { tip: 'para', oyuncuId: 0, tutar: 300, sebep: 'gecis' });
+  assert.equal(gec.motor.oyuncular[0].para, 2300);
 
   const in_ = kur(zarlar([1, 3]));
   in_.motor.oyuncular[0].konum = 28;
-  assert.deepEqual(bul(atGec(in_).olaylar, 'para'), [{ tip: 'para', oyuncuId: 0, tutar: 300, sebep: 'inis' }]);
-  assert.equal(in_.motor.oyuncular[0].para, 1800);
+  assert.deepEqual(bul(atGec(in_).olaylar, 'para'), [{ tip: 'para', oyuncuId: 0, tutar: 400, sebep: 'inis' }]);
+  assert.equal(in_.motor.oyuncular[0].para, 2400);
 });
 
 test('ormandaki oyuncuya orman kararı sorulur', () => {
@@ -162,19 +162,20 @@ test('ormanda üç başarısız denemede 100 ödenip yürünür', () => {
   assert.deepEqual(r.olaylar[1], { tip: 'para', oyuncuId: 1, tutar: -100, sebep: 'orman' });
   assert.deepEqual(r.olaylar[2], { tip: 'cikis', oyuncuId: 1, yol: 'zorunlu' });
   assert.deepEqual(r.olaylar[3], { tip: 'yuru', oyuncuId: 1, nereden: 8, adim: 5 });
-  assert.equal(s.motor.oyuncular[1].para, 1400);
+  assert.equal(s.motor.oyuncular[1].para, 1900);
   assert.equal(s.motor.oyuncular[1].konum, 13);
 });
 
 test('zorunlu çıkış ücretini ödeyemeyen iflas eder, kalan kazanır', () => {
   const s = ormanda(zarlar([1, 2], [1, 2]), (o) => { o.ormanTur = 1; o.para = 50; });
-  s.motor.mulkler[1] = { sahip: 1, seviye: 0 };
+  s.motor.mulkler[1] = { sahip: 1, seviye: 0, ipotekli: false, kesintiTur: 0 };
   atGec(s);
   const r = atGec(s, 'zar');
-  assert.deepEqual(tipler(r.olaylar), ['zar', 'para', 'satis', 'iflas', 'bitti']);
-  assert.deepEqual(r.olaylar[2], { tip: 'satis', oyuncuId: 1, kareId: 1, ad: 'DEREPAZARI', deger: 39 });
-  assert.deepEqual(r.olaylar[3], { tip: 'iflas', oyuncuId: 1 });
-  assert.equal(r.olaylar[4].kazanan.id, 0);
+  assert.deepEqual(tipler(r.olaylar), ['zar', 'para', 'ipotek', 'satis', 'iflas', 'bitti']);
+  assert.deepEqual(r.olaylar[2], { tip: 'ipotek', oyuncuId: 1, kareId: 1, ad: 'DEREPAZARI', tutar: 30 });
+  assert.deepEqual(r.olaylar[3], { tip: 'satis', oyuncuId: 1, kareId: 1, ad: 'DEREPAZARI', deger: 15 });
+  assert.deepEqual(r.olaylar[4], { tip: 'iflas', oyuncuId: 1, sebep: 'orman', odenen: 100 });
+  assert.equal(r.olaylar[5].kazanan.id, 0);
   assert.equal(s.bekleyen, null);
   assert.deepEqual(s.sureDoldu(), []);
   reddedilir(s, 0, { no: 2, tip: 'zar' });
@@ -200,7 +201,7 @@ for (const [deger, tutar] of [['ode', -100], ['kart', 0]]) {
       { tip: 'cikis', oyuncuId: 1, yol: deger },
     ]);
     assert.deepEqual(s.bekleyen, { no: 4, oyuncuId: 1, tip: 'zar' });
-    assert.equal(s.motor.oyuncular[1].para, 1500 + tutar);
+    assert.equal(s.motor.oyuncular[1].para, 2000 + tutar);
     assert.equal(s.motor.oyuncular[1].mazeretKart, deger === 'kart' ? 0 : 1);
     assert.equal(atGec(s).olaylar[0].ormanModu, false);
     assert.equal(s.bekleyen.oyuncuId, 1); // normal zarda çift ekstra tur verir
@@ -267,7 +268,7 @@ function inis(konum, degistir = () => {}, z = zarlar([1, 2])) {
 }
 
 const sahiplik = (d, sahip, kareler, seviye = 0) => {
-  for (const id of kareler) d.mulkler[id] = { sahip, seviye };
+  for (const id of kareler) d.mulkler[id] = { sahip, seviye, ipotekli: false, kesintiTur: 0 };
 };
 
 // Şans destesi yerine sırayla verilen kartlar çekilir
@@ -289,8 +290,8 @@ test('sahipsiz mülk: karar, ödeme, yapi olayı', () => {
     { tip: 'yapi', oyuncuId: 0, kareId: 3, seviye: 1, islem: 'al', bedel: maliyet, eskiSahip: null },
     { tip: 'tur', oyuncuId: 1 },
   ]);
-  assert.equal(s.motor.oyuncular[0].para, 1500 - maliyet);
-  assert.deepEqual(s.motor.mulkler[3], { sahip: 0, seviye: 1 });
+  assert.equal(s.motor.oyuncular[0].para, 2000 - maliyet);
+  assert.deepEqual(s.motor.mulkler[3], { sahip: 0, seviye: 1, ipotekli: false, kesintiTur: 0 });
 });
 
 test('parası yetmeyen ve uydurma seviye reddedilir, durum aynı kalır', () => {
@@ -307,7 +308,7 @@ test('pas geçince mülk sahipsiz kalır', () => {
   oyna(s);
   assert.deepEqual(oyna(s, null).olaylar, [{ tip: 'tur', oyuncuId: 1 }]);
   assert.equal(s.motor.mulkler[3].sahip, null);
-  assert.equal(s.motor.oyuncular[0].para, 1500);
+  assert.equal(s.motor.oyuncular[0].para, 2000);
 });
 
 test('karar sonrası çift ekstra tur verir', () => {
@@ -328,7 +329,7 @@ test('kendi mülkünde yükseltme sorulur', () => {
   const { maliyet } = s.bekleyen.secenekler.find((x) => x.hedefSeviye === 2);
   assert.deepEqual(oyna(s, 2).olaylar[0],
     { tip: 'yapi', oyuncuId: 0, kareId: 3, seviye: 2, islem: 'yukselt', bedel: maliyet, eskiSahip: null });
-  assert.equal(s.motor.oyuncular[0].para, 1500 - maliyet);
+  assert.equal(s.motor.oyuncular[0].para, 2000 - maliyet);
 });
 
 test('oteli olan kendi mülkünde karar yok', () => {
@@ -344,16 +345,16 @@ test('kira ödenir, ardından devralma sorulur', () => {
     { tip: 'para', oyuncuId: 0, tutar: -14, sebep: 'kira' },
     { tip: 'para', oyuncuId: 1, tutar: 14, sebep: 'kira' },
   ]);
-  assert.deepEqual(s.bekleyen, { no: 2, oyuncuId: 0, tip: 'devral', kareId: 3, bedel: 148, sahip: 1, seviye: 0 });
+  assert.deepEqual(s.bekleyen, { no: 2, oyuncuId: 0, tip: 'devral', kareId: 3, bedel: 160, sahip: 1, seviye: 0 });
   for (const deger of [null, 1, 'true', undefined]) reddedilir(s, 0, komutu(s, deger));
   const k = komutu(s, true);
   assert.deepEqual(s.komut(0, k).olaylar, [
-    { tip: 'yapi', oyuncuId: 0, kareId: 3, seviye: 0, islem: 'devral', bedel: 148, eskiSahip: 1 },
+    { tip: 'yapi', oyuncuId: 0, kareId: 3, seviye: 0, islem: 'devral', bedel: 160, eskiSahip: 1 },
     { tip: 'tur', oyuncuId: 1 },
   ]);
   assert.equal(s.motor.mulkler[3].sahip, 0);
-  assert.equal(s.motor.oyuncular[0].para, 1500 - 14 - 148);
-  assert.equal(s.motor.oyuncular[1].para, 1500 + 14 + 148);
+  assert.equal(s.motor.oyuncular[0].para, 2000 - 14 - 160);
+  assert.equal(s.motor.oyuncular[1].para, 2000 + 14 + 160);
   reddedilir(s, 0, k); // çift tıklama
 });
 
@@ -371,17 +372,24 @@ test('oteli olan kare devralmaya sorulmaz', () => {
   assert.equal(s.bekleyen.oyuncuId, 1);
 });
 
-test('kiraya yetmeyen: satış, sonra iflas, kalan kazanır', () => {
+test('kiraya yetmeyen: borç kararı açılır, otomatik tasfiye ile iflas, kalan kazanır', () => {
   const s = inis(28, (d) => {
     sahiplik(d, 0, [1]);
     sahiplik(d, 1, [31], 4);
     d.oyuncular[0].para = 5;
   });
   const r = oyna(s);
-  assert.deepEqual(tipler(r.olaylar), ['zar', 'yuru', 'para', 'satis', 'iflas', 'para', 'bitti']);
-  assert.equal(r.olaylar[2].tutar, -44);
-  assert.equal(r.olaylar[5].tutar, 44);
-  assert.equal(r.olaylar[6].kazanan.id, 1);
+  assert.deepEqual(tipler(r.olaylar), ['zar', 'yuru']);
+  assert.equal(s.bekleyen.tip, 'borc');
+  assert.equal(s.bekleyen.sebep, 'kira');
+  assert.equal(s.bekleyen.alacakliId, 1);
+  assert.equal(s.bekleyen.mulkler.length, 1);
+
+  const b = oyna(s, 'otomatik');
+  assert.deepEqual(tipler(b.olaylar), ['para', 'ipotek', 'satis', 'iflas', 'para', 'bitti']);
+  assert.equal(b.olaylar[0].tutar, -50);
+  assert.equal(b.olaylar[4].tutar, 50);
+  assert.equal(b.olaylar[5].kazanan.id, 1);
   assert.equal(s.bekleyen, null);
 });
 
@@ -390,7 +398,7 @@ test('vergi karesi vergiHesapla kadar keser', () => {
   const tutar = s.motor.vergiHesapla(0);
   const r = oyna(s);
   assert.deepEqual(bul(r.olaylar, 'para'), [{ tip: 'para', oyuncuId: 0, tutar: -tutar, sebep: 'vergi' }]);
-  assert.equal(s.motor.oyuncular[0].para, 1500 - tutar);
+  assert.equal(s.motor.oyuncular[0].para, 2000 - tutar);
   assert.equal(s.bekleyen.oyuncuId, 1);
 });
 
@@ -442,7 +450,7 @@ test('havalimanında sonraki tur uçuş sorulur; bulunduğu kareye uçuş redded
   const r = oyna(s, 3);
   assert.deepEqual(r.olaylar, [
     { tip: 'ucus', oyuncuId: 0, nereden: 24, hedef: 3 },
-    { tip: 'para', oyuncuId: 0, tutar: 200, sebep: 'gecis' },
+    { tip: 'para', oyuncuId: 0, tutar: 300, sebep: 'gecis' },
   ]);
   assert.equal(s.motor.oyuncular[0].ucakHazir, false);
   assert.equal(s.bekleyen.tip, 'satinAl');
@@ -486,7 +494,7 @@ test('git kartı hedefe uçurur; bulunulan kareyse zincir yok', () => {
   const s = kartlar(inis(9), git);
   assert.deepEqual(oyna(s).olaylar.slice(3), [
     { tip: 'ucus', oyuncuId: 0, nereden: 12, hedef: 0 },
-    { tip: 'para', oyuncuId: 0, tutar: 300, sebep: 'inis' },
+    { tip: 'para', oyuncuId: 0, tutar: 400, sebep: 'inis' },
     { tip: 'tur', oyuncuId: 1 },
   ]);
 
@@ -554,6 +562,100 @@ test('tam sayı olmayan katılan kimlikleri yok sayılır', () => {
   assert.equal(s.bekleyen.oyuncuId, 0);
 });
 
+test('manuel borç kurtarma: ipotek ile kira ödenir, ardından ipotekKaldir çalışır', () => {
+  const s = inis(28, (d) => {
+    sahiplik(d, 0, [29]); // 350 BİN -> ipotek 175 BİN
+    sahiplik(d, 1, [31], 0); // kira = 400 * 0.18 = 72 BİN
+    d.oyuncular[0].para = 20;
+  }, zarlar([1, 2], [1, 2]));
+  oyna(s);
+  assert.equal(s.bekleyen.tip, 'borc');
+  assert.equal(s.bekleyen.tutar, 72);
+  assert.equal(s.bekleyen.eksik, 52);
+
+  // İpotek edince 20 + 175 = 195 >= 72 -> kira ödenir, sıra geçer
+  const r = oyna(s, { islem: 'ipotek', kareId: 29 });
+  assert.equal(r.tamam, true);
+  assert.ok(r.olaylar.some((o) => o.tip === 'ipotek' && o.kareId === 29));
+  assert.ok(r.olaylar.some((o) => o.tip === 'para' && o.oyuncuId === 0 && o.tutar === -72));
+  assert.equal(s.motor.mulkler[29].ipotekli, true);
+  assert.equal(s.motor.oyuncular[0].para, 123);
+
+  // Oyuncu 1 turunu bitirsin, sıra tekrar 0'a gelsin; para verip ipotekKaldir çağır
+  atGec(s);
+  s.motor.oyuncular[0].para = 500;
+  // Eski karar numarası reddedilir
+  assert.equal(s.komut(0, { no: s.bekleyen.no - 1, tip: 'ipotekKaldir', kareId: 29 }).tamam, false);
+  const ac = s.komut(0, { no: s.bekleyen.no, tip: 'ipotekKaldir', kareId: 29 });
+  assert.equal(ac.tamam, true);
+  assert.deepEqual(ac.olaylar, [{ tip: 'ipotekKaldir', oyuncuId: 0, kareId: 29, bedel: 193 }]);
+  assert.equal(s.motor.mulkler[29].ipotekli, false);
+  assert.equal(s.bekleyen.tip, 'zar');
+});
+
+test('vergi borcunda çoklu ipotek ve süre dolunca otomatik tasfiye', () => {
+  const s = inis(27, (d) => {
+    sahiplik(d, 0, [1, 2]); // 60 + 60 -> ipotek 30 + 30
+    d.oyuncular[0].para = 50; // vergi = 100, eksik 50
+  });
+  oyna(s);
+  assert.equal(s.bekleyen.tip, 'borc');
+  assert.equal(s.bekleyen.sebep, 'vergi');
+  assert.equal(s.bekleyen.eksik, 50);
+
+  // İlk ipotek (+30 -> 80 < 100): borç kararı güncel eksikle yeniden açılır
+  oyna(s, { islem: 'ipotek', kareId: 1 });
+  assert.equal(s.bekleyen.tip, 'borc');
+  assert.equal(s.bekleyen.eksik, 20);
+
+  // Süre dolunca 'otomatik' çalışır ve 2. mülkü ipotek ederek vergiyi öder
+  const olaylar = s.sureDoldu();
+  assert.ok(olaylar.some((o) => o.tip === 'ipotek' && o.kareId === 2));
+  assert.ok(olaylar.some((o) => o.tip === 'para' && o.tutar === -100 && o.sebep === 'vergi'));
+  assert.equal(s.bekleyen.oyuncuId, 1);
+});
+
+test('şans kesinti, takas ve kira kalkanı kartları sürücü akışında çalışır', () => {
+  // 1) Kesinti kartı
+  const s1 = kartlar(
+    inis(9, (d) => sahiplik(d, 1, [31], 2)),
+    { id: 'firtina_kesinti', tur: 'kesinti', sure: 2 },
+  );
+  oyna(s1);
+  assert.equal(s1.bekleyen.tip, 'kesinti');
+  assert.deepEqual(s1.bekleyen.hedefler, [31]);
+  const r1 = oyna(s1, 31);
+  assert.ok(r1.olaylar.some((o) => o.tip === 'kesinti' && o.kareId === 31 && o.sure === 2));
+  assert.equal(s1.motor.kiraHesapla(31), 0);
+
+  // 2) Takas kartı (Otel hariç)
+  const s2 = kartlar(
+    inis(9, (d) => {
+      sahiplik(d, 0, [1], 0);
+      sahiplik(d, 1, [5], 1);
+      sahiplik(d, 1, [31], 4); // Otel hariç tutulmalı
+    }),
+    { id: 'mulk_takas', tur: 'takas' },
+  );
+  oyna(s2);
+  assert.equal(s2.bekleyen.tip, 'takas');
+  assert.deepEqual(s2.bekleyen.kendiMulkler, [1]);
+  assert.deepEqual(s2.bekleyen.rakipMulkler, [5]);
+  const r2 = oyna(s2, { kendiKareId: 1, rakipKareId: 5 });
+  assert.ok(r2.olaylar.some((o) => o.tip === 'takas' && o.kendiKareId === 1 && o.rakipKareId === 5));
+  assert.equal(s2.motor.mulkler[5].sahip, 0);
+  assert.equal(s2.motor.mulkler[1].sahip, 1);
+
+  // 3) Kira kalkanı kartı
+  const s3 = kartlar(
+    inis(9, (d) => sahiplik(d, 1, [15], 0)),
+    { id: 'kira_kalkani', tur: 'kalkan' },
+  );
+  const r3 = oyna(s3);
+  assert.ok(r3.olaylar.some((o) => o.tip === 'kalkan' && o.oyuncuId === 0));
+  assert.equal(s3.motor.oyuncular[0].kiraKalkan, true);
+});
+
 test('rastgele komutlarla 500 oyun takılmadan biter', () => {
   let tohum = 1;
   const rast = () => (tohum = (tohum * 48271) % 2147483647) / 2147483647;
@@ -567,6 +669,12 @@ test('rastgele komutlarla 500 oyun takılmadan biter', () => {
     satinAl: (b) => sec([null, ...b.secenekler.map((x) => x.hedefSeviye)]),
     yukselt: (b) => sec([null, ...b.secenekler.map((x) => x.hedefSeviye)]),
     devral: () => sec([true, false]),
+    borc: (b) => {
+      const m = sec(b.mulkler);
+      return sec(['otomatik', { islem: m.ipotekli ? 'sat' : 'ipotek', kareId: m.kareId }, { islem: 'sat', kareId: m.kareId }]);
+    },
+    kesinti: (b) => sec([null, ...b.hedefler]),
+    takas: (b) => sec([null, { kendiKareId: sec(b.kendiMulkler), rakipKareId: sec(b.rakipMulkler) }]),
   };
 
   for (let oyun = 0; oyun < 500; oyun++) {

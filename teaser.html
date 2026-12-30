@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RizePOLY — Sinematik Teaser</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #04070b; color: #f4e6c6;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #sahne {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    /* Anamorfik sinema barlari */
+    .bar {
+      position: fixed; left: 0; right: 0; height: 8.5vh; z-index: 4;
+      background: #030508; pointer-events: none;
+      transform: scaleY(0); transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bar.ust { top: 0; transform-origin: top; }
+    .bar.alt { bottom: 0; transform-origin: bottom; }
+    .bar.acik { transform: scaleY(1); }
+
+    /* Sinematik vinyet + hafif film greni */
+    .vinyet {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(0,0,0,0) 42%, rgba(2,5,9,0.72) 100%);
+    }
+    /* Planlar arası yumuşak sinema kararma geçişi */
+    #gecis {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      background: #03070b; opacity: 0;
+    }
+
+    /* Final Konsept 1 Kaligrafi + Harry Potter 3D "O" Fly-Through Logosu (Saf GPU PNG -> 60 FPS!) */
+    #final-kat {
+      position: fixed; inset: 0; z-index: 6; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      perspective: 900px;
+      overflow: hidden;
+      opacity: 0;
+    }
+    #final-perde {
+      position: fixed; inset: 0; z-index: 5; pointer-events: none;
+      background: radial-gradient(ellipse 68% 58% at 50% 50%, rgba(5, 13, 18, 0.28) 0%, rgba(2, 6, 10, 0.78) 100%);
+      opacity: 0;
+    }
+    #logo-ucus {
+      position: relative;
+      width: min(86vw, 1040px);
+      aspect-ratio: 2400 / 1040;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+    .logo-3d-kat {
+      position: relative; z-index: 2;
+      width: 100%; height: 100%; display: block;
+      user-select: none; -webkit-user-drag: none;
+    }
+    .logo-3d-derin {
+      position: absolute; inset: 0; z-index: 1;
+      width: 100%; height: 100%; display: block;
+      pointer-events: none; user-select: none; -webkit-user-drag: none;
+    }
+    /* Harflerin kendi alfa maskesi içinde süzülen zarif ışık parıltısı (sadece logo oturunca aktif -> 0 VRAM yükü!) */
+    #logo-parilti {
+      position: absolute; inset: 0; z-index: 3; pointer-events: none;
+      overflow: hidden; display: none; opacity: 0;
+      -webkit-mask-image: url('/doku/rizepoly_logo.png');
+      mask-image: url('/doku/rizepoly_logo.png');
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      mix-blend-mode: screen;
+    }
+    #logo-parilti-bant {
+      position: absolute; top: -20%; left: 0; width: 28%; height: 140%;
+      background: linear-gradient(108deg, rgba(255,255,255,0) 0%, rgba(206,255,232,0.42) 38%, rgba(255,252,235,0.85) 50%, rgba(168,245,205,0.38) 62%, rgba(255,255,255,0) 100%);
+      transform: translate3d(-140%, 0, 0);
+      will-change: transform;
+    }
+    /* İ harfinin tepesindeki yıldızın merkezinde nefes alan kıvılcım */
+    #logo-yildiz-isik {
+      position: absolute; left: 29.171%; top: 37.440%; z-index: 4;
+      width: 11%; aspect-ratio: 1 / 1; pointer-events: none; opacity: 0;
+      transform: translate(-50%, -50%) scale(0.4);
+      background: radial-gradient(circle, rgba(255,254,245,0.98) 0%, rgba(176,245,212,0.52) 24%, rgba(130,224,185,0.12) 52%, rgba(0,0,0,0) 72%);
+      mix-blend-mode: screen;
+      will-change: transform, opacity;
+    }
+    #yakinda-yazi {
+      position: absolute; left: 50%; top: 83%; z-index: 3;
+      width: 44%; height: auto; display: block;
+      opacity: 0;
+      transform: translate3d(-50%, 10px, 0);
+      will-change: opacity, transform;
+      pointer-events: none; user-select: none; -webkit-user-drag: none;
+    }
+    .altyazi-satir {
+      position: fixed; left: 50%; bottom: 11.5vh; z-index: 5;
+      transform: translateX(-50%); pointer-events: none;
+      width: 92vw; text-align: center; white-space: nowrap;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(15px, 1.85vw, 22px);
+      letter-spacing: 0.24em; text-transform: uppercase;
+      color: rgba(242, 228, 194, 0.94);
+      text-shadow: 0 2px 18px rgba(0,0,0,0.95);
+      opacity: 0; transition: opacity 1.1s ease;
+    }
+    .altyazi-satir.acik { opacity: 1; }
+
+    /* Baslangic kontrol karti (video kaydinda gizlenir) */
+    #kontrol {
+      position: fixed; left: 50%; top: 50%; z-index: 10;
+      transform: translate(-50%, -50%);
+      background: rgba(8, 12, 18, 0.90);
+      border: 1px solid rgba(216, 174, 92, 0.5);
+      border-radius: 16px; padding: 26px 32px;
+      min-width: 340px; text-align: center;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.85);
+      backdrop-filter: blur(8px);
+    }
+    #kontrol h1 {
+      font-family: Georgia, serif; font-size: 24px; color: #f6df9e;
+      letter-spacing: 0.08em; margin-bottom: 8px;
+    }
+    #kontrol p { font-size: 13px; color: #b9c2cc; line-height: 1.5; margin-bottom: 14px; }
+    .kalite-sec {
+      display: flex; gap: 8px; margin-bottom: 12px;
+    }
+    .kalite-btn {
+      flex: 1; padding: 8px 10px; font-size: 12px; font-weight: 600;
+      border-radius: 8px; border: 1px solid rgba(216, 174, 92, 0.35);
+      background: rgba(255, 255, 255, 0.04); color: #b9c2cc;
+    }
+    .kalite-btn.secili {
+      background: rgba(216, 174, 92, 0.22); color: #f6df9e;
+      border-color: #f6df9e;
+    }
+    #kayit-rozet {
+      position: fixed; left: 18px; top: 18px; z-index: 15;
+      display: none; align-items: center; gap: 8px;
+      background: rgba(8, 12, 18, 0.82); border: 1px solid rgba(235, 75, 75, 0.65);
+      border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600;
+      color: #ffdfdf; pointer-events: none;
+    }
+    #kayit-rozet.acik { display: flex; }
+    .rec-nokta {
+      width: 9px; height: 9px; border-radius: 50%; background: #ff3b3b;
+      box-shadow: 0 0 8px #ff3b3b;
+    }
+    .btn-grup { display: flex; flex-direction: column; gap: 10px; }
+    button {
+      cursor: pointer; border-radius: 10px; padding: 11px 18px;
+      font-size: 14px; font-weight: 600;
+      border: 1px solid rgba(216, 174, 92, 0.5);
+      background: rgba(255,255,255,0.06); color: #f4e6c6;
+      transition: background 0.15s, transform 0.1s;
+    }
+    button:hover { background: rgba(216, 174, 92, 0.18); }
+    button.ana {
+      background: linear-gradient(180deg, #dca646, #9b671e);
+      color: #140d04; border-color: #f6df9e; font-size: 15px;
+    }
+    button.ana:hover { filter: brightness(1.08); }
+    #yukleniyor { font-size: 12px; color: #8fd19e; margin-bottom: 12px; }
+
+    /* Final sonrasinda beliren mini arac cubugu */
+    #son-bar {
+      position: fixed; right: 18px; bottom: 18px; z-index: 12;
+      display: flex; gap: 8px; opacity: 0; pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    #son-bar.acik { opacity: 0.85; pointer-events: auto; }
+    #son-bar:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="sahne"></canvas>
+  <div id="gecis"></div>
+  <div class="vinyet"></div>
+  <div class="bar ust" id="bar-ust"></div>
+  <div class="bar alt" id="bar-alt"></div>
+  <div class="altyazi-satir" id="altyazi"></div>
+
+  <div id="final-perde"></div>
+  <div id="final-kat">
+    <div id="logo-ucus">
+      <!-- 4 katmanlı 3D derinlik (kamera O harfinin içinden geriye süzülürken gerçek hacim verir!) -->
+      <img id="logo-derin-1" class="logo-3d-derin" src="/doku/rizepoly_logo_derin.png" alt="" aria-hidden="true" decoding="sync" style="transform: translateZ(-10px); opacity: 0.42;" />
+      <img id="logo-derin-2" class="logo-3d-derin" src="/doku/rizepoly_logo_derin.png" alt="" aria-hidden="true" decoding="sync" style="transform: translateZ(-22px); opacity: 0.28;" />
+      <img id="logo-derin-3" class="logo-3d-derin" src="/doku/rizepoly_logo_derin.png" alt="" aria-hidden="true" decoding="sync" style="transform: translateZ(-34px); opacity: 0.16;" />
+      <img id="logo-derin-4" class="logo-3d-derin" src="/doku/rizepoly_logo_derin.png" alt="" aria-hidden="true" decoding="sync" style="transform: translateZ(-46px); opacity: 0.08;" />
+      <!-- Onaylı Konsept 1 Kaligrafi RİZEPOLY Logosu (2x supersampled şeffaf RGBA PNG) -->
+      <img id="logo-ana-img" class="logo-3d-kat" src="/doku/rizepoly_logo.png" alt="RİZEPOLY" decoding="sync" />
+      <!-- Harf maskesi içinde soldan sağa süzülen zarif ışık süpürmesi + yıldız kıvılcımı -->
+      <div id="logo-parilti" aria-hidden="true"><div id="logo-parilti-bant"></div></div>
+      <div id="logo-yildiz-isik" aria-hidden="true"></div>
+      <!-- Aynı Almendra-Bold fontlu şeffaf "Y A K I N D A" alt yazısı -->
+      <img id="yakinda-yazi" src="/doku/rizepoly_yakinda.png" alt="YAKINDA" decoding="sync" />
+    </div>
+  </div>
+
+  <div id="kayit-rozet"><span class="rec-nokta"></span><span id="kayit-durum">KAYIT · 1080p 60 FPS</span></div>
+
+  <div id="kontrol">
+    <h1>🎬 RizePOLY Teaser</h1>
+    <p>3D kırmızı kadife perde · Karadeniz fırtınası · Rize çevresi &amp; Koto.<br>Logo, altyazı, barlar ve ses tek videoda kaydedilir.</p>
+    <div id="yukleniyor">3D sahne ve Blender modelleri yükleniyor...</div>
+    <div class="kalite-sec">
+      <button type="button" class="kalite-btn secili" data-kalite="1080p">1080p · 60 FPS (Full HD)</button>
+      <button type="button" class="kalite-btn" data-kalite="4k">4K · 60 FPS (Ultra HD)</button>
+    </div>
+    <div class="btn-grup">
+      <button id="btn-oynat" class="ana" disabled>▶ TEASER'I OYNAT</button>
+      <button id="btn-kaydet" disabled>⏺ OYNAT &amp; VİDEO KAYDET (1080p 60 FPS)</button>
+      <button id="btn-oyun" onclick="location.href='/?tek=1'">← Oyuna Dön</button>
+    </div>
+  </div>
+
+  <div id="son-bar">
+    <button id="btn-tekrar">↻ Tekrar Oynat</button>
+    <button id="btn-kaydet-1080">⏺ 1080p 60 FPS Kaydet</button>
+    <button id="btn-kaydet-4k">⏺ 4K 60 FPS Kaydet</button>
+    <button onclick="location.href='/?tek=1'">← Oyuna Dön</button>
+  </div>
+
+  <script type="module" src="/src/v3/teaserSahne.js"></script>
+</body>
+</html>

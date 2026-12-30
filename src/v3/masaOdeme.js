@@ -67,7 +67,7 @@ function banknot(deger) {
   g.restore();
   g.fillText(deger,256,164,181);
   g.font = 'bold 26px Georgia';
-  g.fillText('BİN',256,207);
+  g.fillText('K',256,207);
   g.font='bold 15px Georgia';
   g.fillText('KAÇKAR',166,204);
   g.fillText('ZİL KALE',347,204);
@@ -165,4 +165,123 @@ export function masayaOde(masa, id, tutar, ses, say, teslim) {
     return false;
   }
   return {guncelle, cancel:temizle};
+}
+
+// Kira odeme animasyonu: banknotlar odeyen karakterden cikip inilen mulkun onundeki bos masa zeminine
+// (zarlarin disinda) tek tek fiziksel olarak dizilir, sonra deste olup alan karaktere ucar.
+export function masadaKiraOde(masa, kareId, basNokta, bitNokta, tutar, ses, sayOdeyen, damgaCb, kesCb, teslim) {
+  const bas = new THREE.Vector3(basNokta?.x ?? 0, (basNokta?.y ?? 0) + 0.55, basNokta?.z ?? 0);
+  const bit = new THREE.Vector3(bitNokta?.x ?? 0, (bitNokta?.y ?? 0) + 0.75, bitNokta?.z ?? 0);
+  const hedefKare = yapiNokta(Number.isInteger(kareId) ? kareId : 3);
+  const merkez = hedefKare.clone().multiplyScalar(0.56);
+  merkez.y = 0.048;
+
+  const degerler = kupurler(Math.max(1, Math.round(tutar)));
+  let sayilan = 0;
+  const malzemeler = new Map();
+  const kagitlar = degerler.map(deger => {
+    const geo = new THREE.PlaneGeometry(2.05, 0.96, 14, 4);
+    if (!malzemeler.has(deger)) malzemeler.set(deger, banknot(deger));
+    const kagit = new THREE.Mesh(geo, malzemeler.get(deger));
+    kagit.visible = false;
+    kagit.castShadow = true;
+    masa.add(kagit);
+    return kagit;
+  });
+
+  const son = kagitlar.length - 1;
+  const aralik = Math.min(0.145, 0.85 / Math.max(1, son));
+  const dizilimBitis = 0.48 + son * aralik;
+  const topla = dizilimBitis + 0.56;
+  const varis = topla + 0.74;
+  let damgalandi = false;
+  let sikisti = false;
+  let zaman = 0;
+  let verildi = false;
+
+  function temizle() {
+    kagitlar.forEach(k => k.removeFromParent());
+    kagitlar.forEach(k => k.geometry.dispose());
+    malzemeler.forEach(m => { m.map.dispose(); m.dispose(); });
+  }
+
+  function guncelle(dt) {
+    zaman += dt;
+    const yumusat = THREE.MathUtils.smoothstep;
+    const yol = yumusat(zaman, topla + 0.1, varis);
+    const baski = Math.sin(Math.PI * yumusat(zaman, varis - 0.14, varis + 0.08));
+    const kapan = yumusat(zaman, varis - 0.04, varis + 0.24);
+
+    if (!damgalandi && zaman >= dizilimBitis - 0.04) {
+      damgalandi = true;
+      damgaCb?.();
+    }
+    if (!sikisti && zaman >= topla) {
+      sikisti = true;
+      ses?.deste?.();
+      kesCb?.();
+    }
+
+    kagitlar.forEach((k, i) => {
+      const t = zaman - i * aralik;
+      if (t < 0) return;
+      if (!k.visible) {
+        sayilan += degerler[i];
+        sayOdeyen?.(sayilan);
+        ses?.banknot?.(i);
+      }
+      k.visible = true;
+
+      const birak = yumusat(t, 0, 0.44);
+      const dagilim = (i - son / 2) * Math.min(0.5, 2.8 / Math.max(1, son));
+      const ac = 1 - yumusat(zaman, topla - 0.06, topla + 0.22);
+      const faz = i * 2.4;
+      const esne = (1 - yumusat(t, 0.28, 0.56)) * 0.13 + Math.sin(yol * Math.PI) * 0.06;
+
+      const pos = k.geometry.attributes.position;
+      for (let j = 0; j < pos.count; j++) {
+        const x = pos.getX(j);
+        pos.setZ(j, esne * (x * x + 0.36 * Math.sin(3 * x + faz + t * 10) + 0.24));
+      }
+      pos.needsUpdate = true;
+
+      const yan = dagilim * ac;
+      const masaNokta = new THREE.Vector3(
+        merkez.x + yan * Math.SQRT1_2,
+        0.048 + (0.018 + i * 0.022),
+        merkez.z - yan * Math.SQRT1_2
+      );
+
+      if (yol <= 0) {
+        // Asama 1: odeyen karakterden mulkun onundeki bos masa zeminine fiziksel dizilim
+        k.position.lerpVectors(bas, masaNokta, birak);
+        k.position.y = masaNokta.y + Math.sin(birak * Math.PI) * 1.15 + (1 - birak) * 0.45;
+      } else {
+        // Asama 2: deste toplanip alan oyuncunun karakterine ucar
+        k.position.lerpVectors(masaNokta, bit, yol);
+        k.position.y = masaNokta.y * (1 - 0.75 * baski) * (1 - kapan)
+          + bit.y * yol + Math.sin(yol * Math.PI) * 1.25;
+      }
+
+      k.rotation.set(
+        -Math.PI / 2 + (1 - birak) * 0.65 - Math.sin(yol * Math.PI) * 0.28,
+        Math.PI / 4 + yan * 0.18 + Math.sin(faz) * (0.09 * ac + (1 - birak) * 0.26),
+        0,
+        'YXZ'
+      );
+
+      const boy = (0.7 + 0.3 * birak) * (1 - 0.48 * yol) * (1 - kapan);
+      k.scale.set(boy * (1 + 0.06 * baski), boy * (1 - 0.08 * baski), 1);
+    });
+
+    if (!verildi && zaman >= varis) {
+      verildi = true;
+      teslim?.();
+    }
+    if (kapan < 1) return true;
+    temizle();
+    return false;
+  }
+
+  return { guncelle, cancel: temizle };
 }

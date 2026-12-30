@@ -55,7 +55,9 @@ export function piyonNokta(i, o = 0, siraNo = 0, toplam = 1) {
     if (k.kose) {
       return new THREE.Vector3(k.x + 0.12, 0.028, k.z + 0.12);
     }
-    const [x, z] = yerel(i, 0, 0.06);
+    // Keep the pawn beside the facade and above the property name.
+    const offset = KARELER[i]?.tur === 'mulk' ? (k.r ? .24 : -.24) : 0;
+    const [x, z] = yerel(i, offset, .06);
     return new THREE.Vector3(x, 0.028, z);
   }
 

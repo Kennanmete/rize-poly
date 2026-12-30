@@ -1,6 +1,8 @@
 // Grounded REPLACED-style interactive HUD & action UI for Rize Turu
 
-const paraBicim = (miktar) => `${Math.round(Number(miktar) || 0).toLocaleString('tr-TR')} BİN`;
+import { paraBicimle } from './oyunMotoru.js';
+
+const paraBicim = (miktar) => paraBicimle(miktar);
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -18,6 +20,7 @@ const rozetBelirle = (o) => {
     return { metin, sinif: 'orman' };
   }
   if (o.ucusHazir || o.ucus) return { metin: 'UÇUŞ HAZIR', sinif: 'ucus' };
+  if (o.kiraKalkan) return { metin: 'KALKAN', sinif: 'kalkan' };
   if (o.bot || o.yapayZeka) return { metin: 'BOT', sinif: 'bot' };
   return null;
 };
@@ -45,9 +48,7 @@ const butonIcerikKur = (btn, metin) => {
 };
 
 export function oyunUiKur({ OY = [] } = {}) {
-  let uiModu = 1;
   let sonBinaOpts = null;
-  let tapuZaman = null;
   let odemeAnimasyonu = null;
   let aktifCoz = null;
   let sansZaman = null;
@@ -99,18 +100,20 @@ export function oyunUiKur({ OY = [] } = {}) {
     }
   };
 
-  const paraPopTetikle = (i, node) => {
+  const paraPopTetikle = (i, node, delta = 0) => {
     const eski = paraPopZaman.get(i);
     if (eski) clearTimeout(eski);
-    node.classList.remove('para-pop');
+    node.classList.remove('para-pop', 'para-arti', 'para-eksi', 'buyuk');
     void node.offsetWidth;
-    node.classList.add('para-pop');
+    const sinif = delta < 0 ? 'para-eksi' : delta > 0 ? 'para-arti' : 'para-pop';
+    node.classList.add(sinif);
+    if (Math.abs(delta) >= 300) node.classList.add('buyuk');
     paraPopZaman.set(
       i,
       setTimeout(() => {
-        node.classList.remove('para-pop');
+        node.classList.remove('para-pop', 'para-arti', 'para-eksi', 'buyuk');
         paraPopZaman.delete(i);
-      }, 400)
+      }, 760)
     );
   };
 
@@ -122,10 +125,6 @@ export function oyunUiKur({ OY = [] } = {}) {
     if (sansZaman) {
       clearTimeout(sansZaman);
       sansZaman = null;
-    }
-    if (tapuZaman) {
-      clearTimeout(tapuZaman);
-      tapuZaman = null;
     }
     sonBinaOpts = null;
     const kutu = document.getElementById('aksiyon');
@@ -145,6 +144,129 @@ export function oyunUiKur({ OY = [] } = {}) {
   const zaferKapat = () => {
     const ov = document.getElementById('oyun-bitti');
     if (ov) ov.remove();
+  };
+
+  const kiraBannerKapat = () => {
+    const k = document.getElementById('kira-goster');
+    if (!k || k.classList.contains('kapaniyor')) return;
+    if (azaltilmisHareket()) {
+      k.remove();
+      return;
+    }
+    k.classList.add('kapaniyor');
+    setTimeout(() => k.remove(), 260);
+  };
+
+  const kiraBannerGoster = ({
+    odeyenAd = '',
+    odeyenRenk = '#e8604b',
+    alanAd = '',
+    alanRenk = '#d19b54',
+    kareAd = '',
+    tutar = 0,
+  } = {}) => {
+    if (typeof document === 'undefined') return;
+    const eski = document.getElementById('kira-goster');
+    if (eski) eski.remove();
+
+    const kutu = el('div');
+    kutu.id = 'kira-goster';
+    kutu.style.setProperty('--alan-renk', alanRenk || '#d19b54');
+
+    const etiket = el('div', 'kg-etiket', kareAd ? `${kareAd} · KİRA` : 'KİRA');
+    const miktar = el('div', 'kg-tutar', paraBicim(0));
+    miktar.dataset.hedef = String(tutar);
+    miktar.dataset.metin = paraBicim(0);
+
+    const akis = el('div', 'kg-akis');
+    const sol = el('span', 'kg-oyuncu');
+    const solNokta = el('i', 'kg-nokta');
+    solNokta.style.background = odeyenRenk || '#e8604b';
+    sol.append(solNokta, document.createTextNode(odeyenAd));
+
+    const ok = el('span', 'kg-ok', '→');
+
+    const sag = el('span', 'kg-oyuncu');
+    const sagNokta = el('i', 'kg-nokta');
+    sagNokta.style.background = alanRenk || '#d19b54';
+    sag.append(sagNokta, document.createTextNode(alanAd));
+
+    akis.append(sol, ok, sag);
+    kutu.append(etiket, miktar, akis);
+    document.body.append(kutu);
+  };
+
+  const kiraTutarGuncelle = (sayilan) => {
+    const m = document.querySelector('#kira-goster .kg-tutar');
+    if (!m) return;
+    const txt = paraBicim(sayilan);
+    m.textContent = txt;
+    m.dataset.metin = txt;
+    m.classList.remove('tik');
+    void m.offsetWidth;
+    m.classList.add('tik');
+  };
+
+  const kiraDamgaVur = () => {
+    const k = document.getElementById('kira-goster');
+    if (!k) return;
+    const m = k.querySelector('.kg-tutar');
+    if (m && m.dataset.hedef) {
+      const txt = paraBicim(Number(m.dataset.hedef));
+      m.textContent = txt;
+      m.dataset.metin = txt;
+    }
+    k.classList.add('damgali');
+  };
+
+  const eyvahVinyet = (buyuk = false) => {
+    if (typeof document === 'undefined' || azaltilmisHareket()) return;
+    const eski = document.getElementById('eyvah-vinyet');
+    if (eski) eski.remove();
+    const node = el('div', buyuk ? 'buyuk' : '');
+    node.id = 'eyvah-vinyet';
+    document.body.append(node);
+    const temizle = () => node.remove();
+    node.addEventListener('animationend', temizle, { once: true });
+    setTimeout(temizle, 900);
+  };
+
+  const piyonUnlemGoster = (nokta, buyuk = false) => {
+    if (!nokta || typeof document === 'undefined') return;
+    const node = el('div', `piyon-unlem${buyuk ? ' buyuk' : ''}`, '!');
+    const x = Math.max(40, Math.min(window.innerWidth - 40, nokta.x));
+    const y = Math.max(50, Math.min(window.innerHeight - 60, nokta.y - 54));
+    node.style.left = `${x}px`;
+    node.style.top = `${y}px`;
+    document.body.append(node);
+    const temizle = () => node.remove();
+    node.addEventListener('animationend', temizle, { once: true });
+    setTimeout(temizle, 760);
+  };
+
+  const kareParaUcur = (nokta, tutar, { buyuk = false } = {}) => {
+    const n = Math.round(Number(tutar) || 0);
+    if (!n || !nokta || typeof document === 'undefined') return;
+    const isBuyuk = buyuk || Math.abs(n) >= 300;
+    const node = el('div', `kare-para-uc${isBuyuk ? ' buyuk' : ''}`);
+    node.append(el('span', 'kpu-tutar', paraBicim(Math.abs(n))));
+    const x = Math.max(84, Math.min(window.innerWidth - 84, nokta.x));
+    const y = Math.max(72, Math.min(window.innerHeight - 54, nokta.y));
+    node.style.left = `${x}px`;
+    node.style.top = `${y}px`;
+    document.body.append(node);
+    const temizle = () => node.remove();
+    node.addEventListener('animationend', temizle, { once: true });
+    setTimeout(temizle, 2200);
+  };
+
+  const paraAnlikYaz = (oyuncuId, yeniPara) => {
+    const deg = Math.round(Number(yeniPara) || 0);
+    paraRafIptal(oyuncuId);
+    hedefPara.set(oyuncuId, deg);
+    gosterilenPara.set(oyuncuId, deg);
+    const sayac = document.querySelector('#p' + oyuncuId + ' .para-sayi');
+    if (sayac) sayac.textContent = paraBicim(deg);
   };
 
   const gunlukSatirSoldur = (satir) => {
@@ -262,14 +384,30 @@ export function oyunUiKur({ OY = [] } = {}) {
       liste.append(el('div', 'pf-bos', 'Henüz mülk yok'));
     } else {
       for (const m of mulkler) {
-        const satir = el('div', 'pf-satir');
+        const satir = el('div', `pf-satir${m.ipotekli ? ' ipotekli' : ''}${m.kesintiTur > 0 ? ' kesinti' : ''}`);
         const dot = el('span', 'pf-renk');
         dot.style.setProperty('--m-renk', m.renk || '#d19b54');
         const ek = m.festivalCarpan > 1 ? ` ×${m.festivalCarpan}` : m.tekel ? ' ★' : '';
-        const isim = el('span', 'pf-isim', `${m.ad}${ek}`);
+        const isim = el('span', 'pf-isim');
+        isim.append(document.createTextNode(`${m.ad}${ek}`));
+        if (m.ipotekli) isim.append(el('span', 'pf-etiket ipotek', 'İPOTEKLİ'));
+        if (m.kesintiTur > 0) isim.append(el('span', 'pf-etiket kesinti', `⚡ KESİNTİ`));
         const seviye = el('span', `pf-seviye${m.seviye >= 4 ? ' otel' : ''}`, m.seviyeAd || 'Arsa');
-        const kira = el('span', 'pf-kira', `Kira ${paraBicim(m.kira)}`);
+        const kiraMetin = m.ipotekli || m.kesintiTur > 0 ? 'Kira 0' : `Kira ${paraBicim(m.kira)}`;
+        const kira = el('span', 'pf-kira', kiraMetin);
         satir.append(dot, isim, seviye, kira);
+        if (m.ipotekli && typeof veri.ipotekAcCb === 'function') {
+          const bedel = Number(m.ipotekAcBedel) || 0;
+          const acBtn = el('button', 'pf-ac-btn', `İpoteği Kaldır (${paraBicim(bedel)})`);
+          acBtn.type = 'button';
+          if (para < bedel) acBtn.disabled = true;
+          acBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (acBtn.disabled) return;
+            veri.ipotekAcCb(m.id);
+          });
+          satir.append(acBtn);
+        }
         liste.append(satir);
       }
     }
@@ -291,6 +429,21 @@ export function oyunUiKur({ OY = [] } = {}) {
     return true;
   };
 
+  const odaBilgi = new Map();
+  const odaOyunculariAyarla = (oda) => {
+    odaBilgi.clear();
+    if (!oda?.oyuncular) return;
+    for (const o of oda.oyuncular) {
+      if (Number.isInteger(o.karakter)) {
+        odaBilgi.set(o.karakter, {
+          ad: o.ad,
+          sen: o.koltuk === oda.sen,
+          bagli: Boolean(o.bagli),
+        });
+      }
+    }
+  };
+
   const hudGuncelle = (oyuncular = [], mulkSayilari = [], aktifSira = -1) => {
     const toplam = Math.max(oyuncular.length, OY.length, 4);
     for (let i = 0; i < toplam; i++) {
@@ -299,9 +452,12 @@ export function oyunUiKur({ OY = [] } = {}) {
       const o = oyuncular[i] || {};
       const temel = OY[i] || {};
       const id = o.id ?? i;
-      const ad = o.ad ?? temel.ad ?? `Oyuncu ${i + 1}`;
+      const koltuk = odaBilgi.get(id);
+      const karakterAd = o.ad ?? temel.ad ?? `Oyuncu ${i + 1}`;
+      const ad = koltuk?.ad ? koltuk.ad : karakterAd;
       const renk = o.c ?? o.renk ?? temel.c;
       if (renk) kart.style.setProperty('--c', renk);
+      if (koltuk?.ad) kart.title = `${koltuk.ad} (${karakterAd})`;
 
       kart.classList.toggle('sira', i === aktifSira && !o.iflas);
       kart.classList.toggle('iflas', !!o.iflas);
@@ -322,6 +478,8 @@ export function oyunUiKur({ OY = [] } = {}) {
       }
       b.textContent = '';
       b.append(document.createTextNode(ad));
+      if (koltuk?.sen) b.append(el('small', 'oyuncu-rozet', 'SEN'));
+      if (koltuk && !koltuk.bagli) b.append(el('small', 'oyuncu-rozet iflas', 'KOPTU'));
       const rozet = rozetBelirle(o);
       if (rozet) b.append(el('small', `oyuncu-rozet ${rozet.sinif}`, rozet.metin));
 
@@ -361,9 +519,9 @@ export function oyunUiKur({ OY = [] } = {}) {
           gosterilenPara.set(i, hedef);
           paraEl.textContent = paraBicim(hedef);
         } else {
-          paraPopTetikle(i, paraEl);
+          paraPopTetikle(i, paraEl, hedef - baslangic);
           const basZaman = performance.now();
-          const sure = 340;
+          const sure = 520;
           const adim = (simdi) => {
             const t = Math.min(1, (simdi - basZaman) / sure);
             const ease = 1 - Math.pow(1 - t, 3);
@@ -392,32 +550,34 @@ export function oyunUiKur({ OY = [] } = {}) {
     const kart = document.getElementById('p' + oyuncuId);
     if (!kart) return;
 
+    const paraEl = kart.querySelector('strong.para-sayi');
+    if (paraEl && !azaltilmisHareket()) paraPopTetikle(oyuncuId, paraEl, tutar);
+
     const r = kart.getBoundingClientRect();
     const simdi = performance.now();
     const son = sonParaZaman.get(oyuncuId) || 0;
-    const kademe = simdi - son < 380 ? 22 : 0;
+    const kademe = simdi - son < 650 ? 36 : 0;
     sonParaZaman.set(oyuncuId, simdi);
 
     const arti = tutar > 0;
-    const metin = `${arti ? '+' : '-'}${Math.abs(tutar).toLocaleString('tr-TR')} BİN`;
-    const node = el('div', `para-deg ${arti ? 'arti' : 'eksi'}`, metin);
+    const buyuk = Math.abs(tutar) >= 300;
+    const metin = `${arti ? '+' : '-'}${paraBicim(Math.abs(tutar))}`;
+    const node = el('div', `para-deg ${arti ? 'arti' : 'eksi'}${buyuk ? ' buyuk' : ''}`, metin);
 
-    const x = Math.max(64, Math.min(window.innerWidth - 64, r.left + r.width / 2));
-    const ustY = r.top < 84 ? r.bottom - 10 + kademe : r.top - 6 - kademe;
+    const solda = r.left + r.width / 2 < window.innerWidth / 2;
+    const hamX = solda ? r.left + r.width * 0.62 : r.left + r.width * 0.38;
+    const x = Math.max(120, Math.min(window.innerWidth - 120, hamX));
+    const ustY = r.top < 140 ? r.bottom + 4 + kademe : r.top - 12 - kademe;
     node.style.left = `${x}px`;
     node.style.top = `${ustY}px`;
     document.body.append(node);
 
     const temizle = () => node.remove();
     node.addEventListener('animationend', temizle, { once: true });
-    setTimeout(temizle, 1450);
+    setTimeout(temizle, 2350);
   };
 
   const binaBitir = (deger) => {
-    if (tapuZaman) {
-      clearTimeout(tapuZaman);
-      tapuZaman = null;
-    }
     sonBinaOpts = null;
     const kutu = document.getElementById('aksiyon');
     if (kutu) kutu.remove();
@@ -435,22 +595,24 @@ export function oyunUiKur({ OY = [] } = {}) {
     kart.dataset.seviye = String(s.seviye);
     if (s.pasif) kart.disabled = true;
 
+    const ic = el('span', 'bina-kart-ic');
     const img = el('img', 'bina-ikon');
     img.src = s.ikon || `/doku/bina_${s.seviye}.png`;
     img.alt = s.ad || '';
     img.draggable = false;
-    kart.append(img);
+    ic.append(img);
 
     const ad = el('span', 'bina-ad', s.ad || '');
     const fiyat = el('span', 'bina-fiyat', paraBicim(s.fiyat));
     const kira = el('span', 'bina-kira', `Kira ${paraBicim(s.kira)}`);
 
     if (ikonYuksek) {
-      kart.append(fiyat, ad);
+      ic.append(fiyat, ad);
       kart.title = `${s.ad} · ${paraBicim(s.fiyat)} (Kira ${paraBicim(s.kira)})`;
     } else {
-      kart.append(ad, fiyat, kira);
+      ic.append(ad, fiyat, kira);
     }
+    kart.append(ic);
 
     if (typeof tikla === 'function') {
       kart.addEventListener('click', () => {
@@ -462,36 +624,19 @@ export function oyunUiKur({ OY = [] } = {}) {
   };
 
   const kartOyna = (kutu, kart, secenek) => {
-    if (odemeAnimasyonu) return;
+    if (odemeAnimasyonu || kutu.inert) return;
     sonBinaOpts.kartSecildi?.();
-    if (azaltilmisHareket() || !sonBinaOpts.ode) return binaBitir(secenek.seviye);
-    kart.style.transform = getComputedStyle(kart).transform;
+    const ic = kart.querySelector('.bina-kart-ic');
+    if (ic) ic.style.transform = getComputedStyle(ic).transform;
     kart.classList.add('kaynak-kart');
     kutu.classList.add('oynaniyor');
     kutu.inert = true;
-    // Motor bakiyesini sadece başarılı satın alma değiştirir.
-    const { oyuncuId, nakit } = sonBinaOpts;
-    const say = toplam => {
-      const kalan = nakit - toplam;
-      paraRafIptal(oyuncuId);
-      hedefPara.set(oyuncuId, kalan);
-      gosterilenPara.set(oyuncuId, kalan);
-      const sayac = document.querySelector('#p' + oyuncuId + ' .para-sayi');
-      if (sayac) sayac.textContent = paraBicim(kalan);
-    };
-    const odeme = sonBinaOpts.ode(secenek.fiyat, say, () => {
-      odemeAnimasyonu = null;
-      binaBitir(secenek.seviye);
-    });
-    odemeAnimasyonu = { cancel() { odeme.cancel(); say(0); } };
+    // Komut hemen gönderilir; banknot ödemesi ve inşaat sunucu/sürücü onayıyla 'yapi' olayında oynar
+    binaBitir(secenek.seviye);
   };
 
   const binaAksiyonCiz = (opts) => {
     if (typeof document === 'undefined' || !opts) return;
-    if (tapuZaman) {
-      clearTimeout(tapuZaman);
-      tapuZaman = null;
-    }
     const eski = document.getElementById('aksiyon');
     if (eski) eski.remove();
 
@@ -501,266 +646,68 @@ export function oyunUiKur({ OY = [] } = {}) {
       renk = '#d19b54',
       nakit = 0,
       tekelNot = '',
-      ekranNokta = null,
       secenekler = [],
-      baslangicSecili = null,
     } = opts;
 
-    const modSinif = ['', 'ui-serit', 'ui-yelpaze', 'ui-tapu', 'ui-halka'][uiModu] || 'ui-serit';
-    const kutu = el('div', modSinif);
+    const kutu = el('div', 'ui-yelpaze');
     kutu.id = 'aksiyon';
     kutu.style.setProperty('--aks-renk', renk || '#d19b54');
 
-    if (uiModu === 1) {
-      // Mode 1: Full-width cinematic bottom gradient strip
-      const sol = el('div', 'serit-sol');
-      if (altBaslik) sol.append(el('div', 'serit-alt', altBaslik));
-      sol.append(el('div', 'serit-baslik', baslik));
-      const meta = el('div', 'serit-meta');
-      meta.append(el('span', 'serit-nakit', `Nakit: ${paraBicim(nakit)}`));
-      if (tekelNot) meta.append(el('span', 'serit-tekel', tekelNot));
-      sol.append(meta);
+    const ust = el('div', 'yelpaze-ust');
+    if (altBaslik) ust.append(el('div', 'yelpaze-alt', altBaslik));
+    ust.append(el('div', 'yelpaze-baslik', baslik));
+    const meta = el('div', 'yelpaze-meta');
+    meta.append(el('span', 'yelpaze-nakit', `Nakit: ${paraBicim(nakit)}`));
+    if (tekelNot) meta.append(el('span', 'yelpaze-tekel', tekelNot));
+    ust.append(meta);
 
-      const orta = el('div', 'serit-kartlar');
-      secenekler.forEach((s, idx) => {
-        orta.append(
-          binaKartOlustur(s, idx, {
-            tikla: () => binaBitir(s.seviye),
-          })
-        );
+    const elKutu = el('div', 'yelpaze-kartlar');
+    const n = secenekler.length;
+    const ortaIdx = (n - 1) / 2;
+    const aciAdim = n > 1 ? Math.min(6, 18 / (n - 1)) : 0;
+
+    secenekler.forEach((s, idx) => {
+      const kart = binaKartOlustur(s, idx, {
+        tikla: () => kartOyna(kutu, kart, s),
       });
+      const aci = (idx - ortaIdx) * aciAdim;
+      const norm = ortaIdx > 0 ? Math.abs(idx - ortaIdx) / ortaIdx : 0;
+      const yay = Math.round(norm * norm * 18);
+      kart.style.setProperty('--aci', `${aci.toFixed(1)}deg`);
+      kart.style.setProperty('--yay', `${yay}px`);
+      kart.style.setProperty('--rx', '0deg');
+      kart.style.setProperty('--ry', '0deg');
 
-      const sag = el('div', 'serit-sag');
-      const pasBtn = el('button', 'ui-pas btn-ikincil', 'Pas');
-      pasBtn.type = 'button';
-      pasBtn.addEventListener('click', () => binaBitir(null));
-      sag.append(pasBtn);
-
-      kutu.append(sol, orta, sag);
-    } else if (uiModu === 2) {
-      // Mode 2: Floating 3D fanned Balatro cards
-      const ust = el('div', 'yelpaze-ust');
-      if (altBaslik) ust.append(el('div', 'yelpaze-alt', altBaslik));
-      ust.append(el('div', 'yelpaze-baslik', baslik));
-      const meta = el('div', 'yelpaze-meta');
-      meta.append(el('span', 'yelpaze-nakit', `Nakit: ${paraBicim(nakit)}`));
-      if (tekelNot) meta.append(el('span', 'yelpaze-tekel', tekelNot));
-      ust.append(meta);
-
-      const elKutu = el('div', 'yelpaze-kartlar');
-      const n = secenekler.length;
-      const ortaIdx = (n - 1) / 2;
-      const aciAdim = n > 1 ? Math.min(6, 18 / (n - 1)) : 0;
-
-      secenekler.forEach((s, idx) => {
-        const kart = binaKartOlustur(s, idx, {
-          tikla: () => kartOyna(kutu, kart, s),
+      if (!s.pasif && !azaltilmisHareket()) {
+        kart.addEventListener('pointermove', (e) => {
+          const r = kart.getBoundingClientRect();
+          const px = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / Math.max(1, r.width) - 0.5));
+          const py = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / Math.max(1, r.height) - 0.5));
+          kart.style.setProperty('--rx', `${(-py * 13).toFixed(2)}deg`);
+          kart.style.setProperty('--ry', `${(px * 15).toFixed(2)}deg`);
         });
-        const aci = (idx - ortaIdx) * aciAdim;
-        const norm = ortaIdx > 0 ? Math.abs(idx - ortaIdx) / ortaIdx : 0;
-        const yay = Math.round(norm * norm * 18);
-        kart.style.setProperty('--aci', `${aci.toFixed(1)}deg`);
-        kart.style.setProperty('--yay', `${yay}px`);
-        kart.style.setProperty('--rx', '0deg');
-        kart.style.setProperty('--ry', '0deg');
-
-        if (!s.pasif && !azaltilmisHareket()) {
-          kart.addEventListener('pointermove', (e) => {
-            const r = kart.getBoundingClientRect();
-            const px = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
-            const py = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
-            kart.style.setProperty('--rx', `${(-py * 18).toFixed(2)}deg`);
-            kart.style.setProperty('--ry', `${(px * 20).toFixed(2)}deg`);
-          });
-          kart.addEventListener('pointerleave', () => {
-            kart.style.setProperty('--rx', '0deg');
-            kart.style.setProperty('--ry', '0deg');
-          });
-        }
-        elKutu.append(kart);
-      });
-
-      const pasBtn = el('button', 'ui-pas', 'Pas');
-      pasBtn.type = 'button';
-      pasBtn.addEventListener('click', () => binaBitir(null));
-
-      kutu.append(ust, elKutu, pasBtn);
-    } else if (uiModu === 3) {
-      // Mode 3: Business-Tour Physical Rize Deed
-      const ust = el('div', 'tapu-ust');
-      const bk = el('div', 'tapu-ust-sol');
-      if (altBaslik) bk.append(el('div', 'tapu-ust-etiket', 'RİZE TAPU SENEDİ · ' + altBaslik));
-      bk.append(el('div', 'tapu-baslik', baslik));
-      if (tekelNot) bk.append(el('div', 'tapu-tekel', tekelNot));
-      const kapatBtn = el('button', 'ui-pas', 'Pas');
-      kapatBtn.type = 'button';
-      kapatBtn.setAttribute('aria-label', 'Pas geç');
-      kapatBtn.addEventListener('click', () => binaBitir(null));
-      ust.append(bk);
-
-      const sahipsizMi = secenekler.length > 0 && secenekler[0].seviye === 0;
-      let seciliIdx = opts._seciliIdx;
-      if (seciliIdx == null || !secenekler[seciliIdx] || secenekler[seciliIdx].pasif) {
-        seciliIdx = secenekler.findIndex((s) => s.seviye === baslangicSecili && !s.pasif);
-        if (seciliIdx < 0) seciliIdx = secenekler.findIndex((s) => !s.pasif);
+        kart.addEventListener('pointerleave', () => {
+          kart.style.setProperty('--rx', '0deg');
+          kart.style.setProperty('--ry', '0deg');
+        });
       }
-      opts._seciliIdx = seciliIdx;
+      elKutu.append(kart);
+    });
 
-      const secenekKutu = el('div', 'tapu-kartlar');
-      const kartlar = [];
+    const pasBtn = el('button', 'ui-pas', 'Pas');
+    pasBtn.type = 'button';
+    pasBtn.addEventListener('click', () => binaBitir(null));
 
-      const bilgiKutu = el('div', 'tapu-ozet');
-      const kiraSatir = el('div', 'tapu-ozet-item');
-      const devralSatir = el('div', 'tapu-ozet-item');
-      const nakitSatir = el('div', 'tapu-ozet-item');
-      bilgiKutu.append(kiraSatir, devralSatir, nakitSatir);
-
-      const alBtn = el('button', 'tapu-al btn-ana');
-      alBtn.type = 'button';
-
-      const tapuGuncelle = () => {
-        kartlar.forEach(({ kart, tik }, idx) => {
-          const isaretli = seciliIdx >= 0 && (sahipsizMi ? idx <= seciliIdx : idx === seciliIdx);
-          const aktif = idx === seciliIdx;
-          kart.classList.toggle('secili', isaretli);
-          kart.classList.toggle('hedef', aktif);
-          kart.setAttribute('aria-pressed', String(isaretli));
-          tik.textContent = isaretli ? '✓' : '';
-        });
-
-        const secili = seciliIdx >= 0 ? secenekler[seciliIdx] : null;
-        if (secili) {
-          kiraSatir.replaceChildren(
-            el('span', 'tapu-ozet-ad', 'Kira'),
-            el('strong', 'tapu-ozet-deg', paraBicim(secili.kira))
-          );
-          devralSatir.replaceChildren(
-            el('span', 'tapu-ozet-ad', 'Diğer oyuncular devralabilir'),
-            el(
-              'strong',
-              `tapu-ozet-deg${secili.devral ? '' : ' kilitli'}`,
-              secili.devral ? paraBicim(secili.devral) : 'Devralınamaz (Otel)'
-            )
-          );
-          nakitSatir.replaceChildren(
-            el('span', 'tapu-ozet-ad', 'Nakit'),
-            el('strong', 'tapu-ozet-deg vurgu', paraBicim(nakit))
-          );
-          alBtn.disabled = false;
-          alBtn.textContent = `SATIN AL · ${paraBicim(secili.fiyat)}`;
-        } else {
-          kiraSatir.replaceChildren(
-            el('span', 'tapu-ozet-ad', 'Durum'),
-            el('strong', 'tapu-ozet-deg', 'Yetersiz nakit')
-          );
-          devralSatir.replaceChildren();
-          nakitSatir.replaceChildren(
-            el('span', 'tapu-ozet-ad', 'Nakit'),
-            el('strong', 'tapu-ozet-deg vurgu', paraBicim(nakit))
-          );
-          alBtn.disabled = true;
-          alBtn.textContent = 'YETERSİZ NAKİT';
-        }
-      };
-
-      secenekler.forEach((s, idx) => {
-        const kart = binaKartOlustur(s, idx, {
-          tikla: () => {
-            if (damgalandi) return;
-            seciliIdx = idx;
-            opts._seciliIdx = idx;
-            tapuGuncelle();
-          },
-        });
-        const tik = el('span', 'tapu-tik');
-        kart.prepend(tik);
-        kartlar.push({ kart, tik });
-        secenekKutu.append(kart);
-      });
-
-      let damgalandi = false;
-      alBtn.addEventListener('click', () => {
-        if (damgalandi || seciliIdx < 0) return;
-        const secili = secenekler[seciliIdx];
-        if (!secili || secili.pasif) return;
-        damgalandi = true;
-        alBtn.disabled = true;
-        kapatBtn.disabled = true;
-        const damga = el('div', 'tapu-damga', 'TAPU ALINDI');
-        kutu.append(damga);
-        tapuZaman = setTimeout(() => {
-          tapuZaman = null;
-          binaBitir(secili.seviye);
-        }, azaltilmisHareket() ? 80 : 380);
-      });
-
-      tapuGuncelle();
-      const govde = el('div', 'tapu-govde');
-      const alt = el('div', 'tapu-alt');
-      alt.append(kapatBtn, alBtn);
-      govde.append(secenekKutu, bilgiKutu, alt);
-      kutu.append(ust, govde);
-    } else {
-      // Mode 4: Spatial Radial Ring anchored at ekranNokta
-      let hx, hy;
-      const konumla = () => {
-        if (sonBinaOpts !== opts || uiModu !== 4) return;
-        const nokta = typeof ekranNokta === 'function' ? ekranNokta() : ekranNokta;
-        const x = Math.round(nokta?.x ?? innerWidth / 2);
-        const y = Math.round(nokta?.y ?? innerHeight / 2);
-        if (x !== hx) kutu.style.setProperty('--hx', x + 'px');
-        if (y !== hy) kutu.style.setProperty('--hy', y + 'px');
-        hx = x;
-        hy = y;
-        requestAnimationFrame(() => { if (kutu.isConnected) konumla(); });
-      };
-      konumla();
-
-      const merkez = el('div', 'halka-merkez');
-      merkez.append(el('div', 'halka-baslik', baslik));
-      if (tekelNot) merkez.append(el('div', 'halka-tekel', tekelNot));
-      merkez.append(el('div', 'halka-nakit', paraBicim(nakit)));
-      const pasBtn = el('button', 'ui-pas halka-pas', 'Pas ×');
-      pasBtn.type = 'button';
-      pasBtn.addEventListener('click', () => binaBitir(null));
-      merkez.append(pasBtn);
-      kutu.append(merkez);
-
-      const n = secenekler.length;
-      const yaricap = 166;
-      const yayAci = n > 1 ? Math.min(136, (n - 1) * 48) : 0;
-      const basAci = -90 - yayAci / 2;
-
-      secenekler.forEach((s, idx) => {
-        const derece = n > 1 ? basAci + (yayAci * idx) / (n - 1) : -90;
-        const rad = (derece * Math.PI) / 180;
-        const ox = Math.round(Math.cos(rad) * yaricap);
-        const oy = Math.round(Math.sin(rad) * yaricap);
-        const orb = binaKartOlustur(s, idx, {
-          ikonYuksek: true,
-          tikla: () => binaBitir(s.seviye),
-        });
-        orb.style.setProperty('--ox', `${ox}px`);
-        orb.style.setProperty('--oy', `${oy}px`);
-        kutu.append(orb);
-      });
-    }
-
+    kutu.append(ust, elKutu, pasBtn);
     document.body.append(kutu);
   };
 
-  const uiModuAyarla = (mod) => {
-    uiModu = Math.max(1, Math.min(4, Number(mod) || 1));
+  const uiModuAyarla = () => {
     if (typeof document !== 'undefined') {
-      document.body.dataset.ui = String(uiModu);
-      document.querySelectorAll('#ui-sec button[data-ui]').forEach((b) => {
-        b.setAttribute('aria-pressed', String(Number(b.dataset.ui) === uiModu));
-      });
-      if (sonBinaOpts && aktifCoz && !tapuZaman && odemeAnimasyonu === null) {
-        binaAksiyonCiz(sonBinaOpts);
-      }
+      document.body.dataset.ui = '2';
+      document.body.dataset.portre = '3';
     }
-    return uiModu;
+    return 2;
   };
 
   if (typeof document !== 'undefined') {
@@ -846,6 +793,188 @@ export function oyunUiKur({ OY = [] } = {}) {
         });
         govde.append(satir);
       }
+
+      kutu.append(govde);
+      document.body.append(kutu);
+    });
+  };
+
+  const borcAksiyonGoster = ({
+    baslik = 'İflastan Kurtul',
+    altBaslik = '',
+    renk = '#d8473c',
+    aciklama = '',
+    bilgiler = [],
+    mulkler = [],
+  } = {}) => {
+    aksiyonKapat();
+
+    return new Promise((resolve) => {
+      aktifCoz = resolve;
+      const bitir = (sonuc) => {
+        const coz = aktifCoz;
+        aktifCoz = null;
+        kutu.remove();
+        if (coz) coz(sonuc);
+      };
+
+      const kutu = el('div', 'borc-modal');
+      kutu.id = 'aksiyon';
+      kutu.style.setProperty('--aks-renk', renk || '#d8473c');
+
+      const ust = el('div', 'aks-ust');
+      ust.append(el('div', 'aks-serit'));
+      const bk = el('div', 'aks-baslik-kutu');
+      if (altBaslik) bk.append(el('div', 'aks-alt', altBaslik));
+      bk.append(el('div', 'aks-baslik', baslik));
+      ust.append(bk);
+      kutu.append(ust);
+
+      const govde = el('div', 'aks-govde');
+      if (aciklama) govde.append(el('p', 'aks-acik', aciklama));
+
+      if (Array.isArray(bilgiler) && bilgiler.length) {
+        const grid = el('div', 'aks-bilgi');
+        for (const item of bilgiler) {
+          const [ad, deg, sinif = ''] = Array.isArray(item) ? item : [item.ad ?? '', item.deger ?? '', item.sinif ?? ''];
+          grid.append(
+            el('div', 'aks-bilgi-ad', String(ad)),
+            el('div', `aks-bilgi-deg${sinif ? ' ' + sinif : ''}`, String(deg))
+          );
+        }
+        govde.append(grid);
+      }
+
+      if (Array.isArray(mulkler) && mulkler.length) {
+        const liste = el('div', 'borc-liste');
+        for (const m of mulkler) {
+          const satir = el('div', 'borc-satir');
+          const dot = el('span', 'pf-renk');
+          dot.style.setProperty('--m-renk', m.renk || '#d19b54');
+          const isim = el('span', 'borc-ad', m.ad || `Kare ${m.kareId}`);
+          if (m.ipotekli) isim.append(el('span', 'pf-etiket ipotek', 'İPOTEKLİ'));
+          const islemler = el('div', 'borc-islem');
+          if (!m.ipotekli && (m.ipotekDeger ?? 0) > 0) {
+            const ipoBtn = el('button', 'borc-btn ipotek', `İpotek +${paraBicim(m.ipotekDeger)}`);
+            ipoBtn.type = 'button';
+            ipoBtn.addEventListener('click', () => bitir({ islem: 'ipotek', kareId: m.kareId }));
+            islemler.append(ipoBtn);
+          }
+          const satBtn = el('button', 'borc-btn sat', `Sat +${paraBicim(m.satDeger ?? m.satisDeger ?? 0)}`);
+          satBtn.type = 'button';
+          satBtn.addEventListener('click', () => bitir({ islem: 'sat', kareId: m.kareId }));
+          islemler.append(satBtn);
+          satir.append(dot, isim, islemler);
+          liste.append(satir);
+        }
+        govde.append(liste);
+      }
+
+      const butonSatir = el('div', 'aks-butonlar');
+      const otoBtn = el('button', 'btn-tehlike');
+      otoBtn.type = 'button';
+      butonIcerikKur(otoBtn, 'Otomatik Öde');
+      otoBtn.addEventListener('click', () => bitir('otomatik'));
+      butonSatir.append(otoBtn);
+      govde.append(butonSatir);
+
+      kutu.append(govde);
+      document.body.append(kutu);
+    });
+  };
+
+  const takasAksiyonGoster = ({
+    baslik = 'Mülk Takası',
+    altBaslik = 'RİZE ŞANS KARTI',
+    renk = '#d19b54',
+    aciklama = 'Kendi mülkünle bir rakip mülkünü birebir takas et.',
+    kendiMulkler = [],
+    rakipMulkler = [],
+  } = {}) => {
+    aksiyonKapat();
+
+    return new Promise((resolve) => {
+      aktifCoz = resolve;
+      let seciliKendi = null;
+      let seciliRakip = null;
+
+      const bitir = (sonuc) => {
+        const coz = aktifCoz;
+        aktifCoz = null;
+        kutu.remove();
+        if (coz) coz(sonuc);
+      };
+
+      const kutu = el('div', 'takas-modal');
+      kutu.id = 'aksiyon';
+      kutu.style.setProperty('--aks-renk', renk || '#d19b54');
+
+      const ust = el('div', 'aks-ust');
+      ust.append(el('div', 'aks-serit'));
+      const bk = el('div', 'aks-baslik-kutu');
+      if (altBaslik) bk.append(el('div', 'aks-alt', altBaslik));
+      bk.append(el('div', 'aks-baslik', baslik));
+      ust.append(bk);
+      kutu.append(ust);
+
+      const govde = el('div', 'aks-govde');
+      if (aciklama) govde.append(el('p', 'aks-acik', aciklama));
+
+      const grid = el('div', 'takas-grid');
+      const onaylaBtn = el('button', 'btn-ana');
+      onaylaBtn.type = 'button';
+      onaylaBtn.disabled = true;
+      butonIcerikKur(onaylaBtn, 'Takas Et');
+
+      const butonDurumGuncelle = () => {
+        onaylaBtn.disabled = seciliKendi === null || seciliRakip === null;
+      };
+
+      const sutunKur = (baslikMetin, listeVeri, secCb) => {
+        const sutun = el('div', 'takas-sutun');
+        sutun.append(el('div', 'takas-baslik', baslikMetin));
+        const liste = el('div', 'takas-liste');
+        const dugmeler = [];
+        for (const m of listeVeri) {
+          const btn = el('button', 'takas-oge');
+          btn.type = 'button';
+          const dot = el('span', 'pf-renk');
+          dot.style.setProperty('--m-renk', m.renk || '#d19b54');
+          const bilgi = el('span', 'takas-oge-bilgi');
+          bilgi.append(el('span', 'takas-oge-ad', m.ad || `Kare ${m.kareId}`));
+          const altParca = [m.sahipAd, m.seviyeAd, m.kira != null ? paraBicim(m.kira) : ''].filter(Boolean).join(' · ');
+          if (altParca) bilgi.append(el('span', 'takas-oge-alt', altParca));
+          btn.append(dot, bilgi);
+          btn.addEventListener('click', () => {
+            dugmeler.forEach((b) => b.classList.remove('secili'));
+            btn.classList.add('secili');
+            secCb(m.kareId);
+            butonDurumGuncelle();
+          });
+          dugmeler.push(btn);
+          liste.append(btn);
+        }
+        sutun.append(liste);
+        return sutun;
+      };
+
+      grid.append(
+        sutunKur('Kendi Mülkün', kendiMulkler, (id) => { seciliKendi = id; }),
+        sutunKur('Rakip Mülkü', rakipMulkler, (id) => { seciliRakip = id; })
+      );
+      govde.append(grid);
+
+      const butonSatir = el('div', 'aks-butonlar');
+      onaylaBtn.addEventListener('click', () => {
+        if (seciliKendi === null || seciliRakip === null) return;
+        bitir({ kendiKareId: seciliKendi, rakipKareId: seciliRakip });
+      });
+      const pasBtn = el('button', 'btn-ikincil');
+      pasBtn.type = 'button';
+      butonIcerikKur(pasBtn, 'Pas');
+      pasBtn.addEventListener('click', () => bitir(null));
+      butonSatir.append(onaylaBtn, pasBtn);
+      govde.append(butonSatir);
 
       kutu.append(govde);
       document.body.append(kutu);
@@ -984,14 +1113,25 @@ export function oyunUiKur({ OY = [] } = {}) {
   };
 
   return {
+    odaOyunculariAyarla,
     hudGuncelle,
     paraUcur,
+    eyvahVinyet,
+    piyonUnlemGoster,
+    kareParaUcur,
+    paraAnlikYaz,
+    kiraBannerGoster,
+    kiraTutarGuncelle,
+    kiraDamgaVur,
+    kiraBannerKapat,
     gunlukEkle,
     portfoyGoster,
     portfoyKapat,
     uiModuAyarla,
     binaAksiyonGoster,
     aksiyonGoster,
+    borcAksiyonGoster,
+    takasAksiyonGoster,
     aksiyonKapat,
     sansKartiGoster,
     secimSeridiGoster,

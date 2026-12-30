@@ -20,10 +20,14 @@ export function oyunAkisiKur({
   kareHizala,
   piyonNokta,
   kareEkranNokta,
+  kareFiyatEkranNokta = null,
   tumu,
   kirTetikle,
   odakla,
   ses,
+  havaiFisek = null,
+  ozelEfekt = null,
+  kiraZemin = null,
   uzak = null, // oda bağlantısı; verilmezse tek ekran
 }) {
   const motor = oyunMotoruOlustur({ OY, KARELER }); // yalnız ayna: kuralları sürücü işletir
@@ -43,7 +47,22 @@ export function oyunAkisiKur({
 
   function yerYaz(metin) {
     const el = document.getElementById('yer');
-    if (el) el.textContent = metin;
+    if (!el) return;
+    if (!metin) {
+      el.textContent = '';
+      return;
+    }
+    const tur = motor.turSayisi;
+    if (typeof tur === 'number' && tur > 0) {
+      const maxTur = motor.maxTur ?? 25;
+      const gorunenTur = Math.min(tur, maxTur);
+      const turSpan = document.createElement('span');
+      turSpan.className = 'yer-tur';
+      turSpan.textContent = `Tur ${gorunenTur}/${maxTur}`;
+      el.replaceChildren(document.createTextNode(metin), turSpan);
+    } else {
+      el.textContent = metin;
+    }
   }
 
   function zarButonAyarla(acik, metin = 'Zar at') {
@@ -55,7 +74,7 @@ export function oyunAkisiKur({
 
   const oynatici = oynaticiKur({
     motor, ui, OY, KARELER, P, bina, zarFx, zarTablo, varisYak, varisKapat, adimYak,
-    kareHizala, piyonNokta, tumu, odakla, kirTetikle, ses, yerYaz, zarButonAyarla,
+    kareHizala, piyonNokta, kareEkranNokta: kareFiyatEkranNokta || kareEkranNokta, tumu, odakla, kirTetikle, ses, havaiFisek, ozelEfekt, kiraZemin, yerYaz, zarButonAyarla,
     benimMi: (id) => baglanti.benimMi(id),
     yerelKoltuk: baglanti.yerelKoltuk,
     tekrar: () => yeniOyun(),
@@ -83,18 +102,38 @@ export function oyunAkisiKur({
 
   // ---------- Kalan süre (yalnız odada) ----------
 
+  let aktifPaketNo = null;
+  let sonSure = null;
+
   function sureDurdur() {
     clearInterval(sureSayaci);
+    sureSayaci = null;
     document.getElementById('sure')?.remove();
   }
 
-  function sureBaslat(ms) {
-    sureDurdur();
+  function sureElemani() {
+    let el = document.getElementById('sure');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sure';
+      document.body.append(el);
+    }
+    return el;
+  }
+
+  function sureBekleGoster() {
+    clearInterval(sureSayaci);
+    sureSayaci = null;
     if (!bekleyen) return;
-    const el = document.createElement('div');
-    el.id = 'sure';
-    document.body.append(el);
-    const son = Date.now() + ms;
+    sureElemani().textContent = 'Oyuncular bekleniyor...';
+  }
+
+  function sureBaslat(ms) {
+    clearInterval(sureSayaci);
+    sureSayaci = null;
+    if (!bekleyen) return;
+    const el = sureElemani();
+    const son = Date.now() + Math.max(0, Number(ms) || 0);
     const { oyuncuId } = bekleyen;
     const yaz = () => {
       const kim = baglanti.benimMi(oyuncuId) ? 'Sıra sende' : `${OY[oyuncuId].ad} oynuyor`;
@@ -102,6 +141,12 @@ export function oyunAkisiKur({
     };
     yaz();
     sureSayaci = setInterval(yaz, 250);
+  }
+
+  function sureUygula({ bekliyor, kalanMs }) {
+    if (!uzak || !bekleyen) return;
+    if (bekliyor) sureBekleGoster();
+    else sureBaslat(kalanMs);
   }
 
   // ---------- Paketler ----------
@@ -119,10 +164,18 @@ export function oyunAkisiKur({
   // Odada sunucu karar süresini başlatmak için onay bekler
   const onayla = (paket) => { if (uzak) baglanti.oynatildi(paket.no); };
 
-  function kararaGec({ durum, kalanMs }) {
+  function kararaGec(paket) {
+    const { durum } = paket;
+    aktifPaketNo = paket.no ?? null;
     bekleyen = durum.bekleyen;
     kararGoster();
-    if (uzak) sureBaslat(kalanMs);
+    if (uzak) {
+      if (sonSure && sonSure.no === aktifPaketNo) {
+        sureUygula(sonSure);
+      } else {
+        sureUygula({ bekliyor: Boolean(paket.bekliyor), kalanMs: paket.kalanMs });
+      }
+    }
   }
 
   // Animasyonsuz: güncel durum doğrudan çizilir
@@ -180,6 +233,22 @@ export function oyunAkisiKur({
     uzak.odaDinle((oda) => {
       // Yeni oyun düğmeleri yalnız odayı kuranda (index.html)
       document.body.toggleAttribute('data-misafir', oda.sen !== oda.kurucu);
+      ui.odaOyunculariAyarla?.(oda);
+      oynatici.hudYenile?.();
+    });
+    if (uzak.oda) {
+      ui.odaOyunculariAyarla?.(uzak.oda);
+    }
+    document.getElementById('ayril-btn')?.addEventListener('click', () => {
+      document.getElementById('h')?.hidePopover?.();
+      uzak.ayril?.();
+    });
+
+    uzak.sureDinle((mesaj) => {
+      sonSure = mesaj;
+      if (bekleyen && sirada === 0 && (aktifPaketNo === null || mesaj.no === aktifPaketNo)) {
+        sureUygula(mesaj);
+      }
     });
 
     uzak.hataDinle((metin, komutReddi) => {
@@ -211,6 +280,7 @@ export function oyunAkisiKur({
       .map((kId) => {
         const k = KARELER[kId] || {};
         const m = motor.mulkGetir(kId) || { seviye: 0 };
+        const ipotekli = Boolean(m.ipotekli);
         return {
           id: kId,
           ad: kareAd(kId),
@@ -220,9 +290,27 @@ export function oyunAkisiKur({
           kira: motor.kiraHesapla(kId),
           tekel: motor.renkTekeliMi(oyuncuId, kId),
           festivalCarpan: motor.festival.kare === kId ? motor.festival.carpan : 1,
+          ipotekli,
+          kesintiTur: m.kesintiTur ?? 0,
+          ipotekAcBedel: ipotekli ? (motor.ipotekAcmaBedeli?.(kId) ?? 0) : 0,
         };
       })
       .sort((a, b) => b.kira - a.kira);
+
+    const ipotekAcabilir =
+      !o.iflas &&
+      sirada === 0 &&
+      bekleyen !== null &&
+      bekleyen.oyuncuId === oyuncuId &&
+      bekleyen.tip !== 'borc' &&
+      baglanti.benimMi(oyuncuId);
+
+    const ipotekAcCb = ipotekAcabilir
+      ? (kareId) => {
+          ui.portfoyKapat();
+          gonder({ no: bekleyen.no, tip: 'ipotekKaldir', kareId });
+        }
+      : null;
 
     return {
       ad: o.ad,
@@ -232,6 +320,7 @@ export function oyunAkisiKur({
       varlik: motor.oyuncuVarlik(oyuncuId),
       tekeller: motor.oyuncuRenkTekelleri(oyuncuId),
       mulkler,
+      ipotekAcCb,
     };
   }
 
@@ -263,7 +352,7 @@ export function oyunAkisiKur({
       p.pos.copy(pos);
       p.baseY = pos.y;
       p.e.position.copy(p.pos);
-      p.gs.position.set(p.pos.x, p.baseY + 0.038, p.pos.z);
+      p.gs.position.set(p.pos.x, p.baseY + 0.008, p.pos.z);
     });
     kareHizala(BASLANGIC_KARE);
 
@@ -285,6 +374,10 @@ export function oyunAkisiKur({
     // false: pencereyi yeni oyunun ilk paketi kapatır
     if (uzak) {
       uzak.lobi({ t: 'yeniden' });
+      return false;
+    }
+    const oyunIlerledi = !motor.kazanan && (motor.turSayisi > 1 || Object.values(motor.mulkler).some((m) => m.sahip !== null));
+    if (oyunIlerledi && typeof confirm === 'function' && !confirm('Mevcut oyunu sıfırlayıp yeni oyun başlatılsın mı?')) {
       return false;
     }
     tahtaSifirla();
@@ -313,8 +406,8 @@ export function oyunAkisiKur({
       return oynatici.hizCarpan;
     },
     get mesgul() {
-      // Oynatma sürerken ve zar atışı dışındaki kararlarda tahta ipuçları kapalı
-      return sirada > 0 || Boolean(bekleyen && baglanti.benimMi(bekleyen.oyuncuId) && bekleyen.tip !== 'zar' && bekleyen.tip !== 'ucus');
+      // Oynatma sürerken ve zar atışı/tahta seçimi dışındaki kararlarda tahta ipuçları kapalı
+      return sirada > 0 || Boolean(bekleyen && baglanti.benimMi(bekleyen.oyuncuId) && !['zar', 'ucus', 'festival', 'kesinti'].includes(bekleyen.tip));
     },
     get secimModu() {
       return karar.secimModu;

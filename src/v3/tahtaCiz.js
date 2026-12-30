@@ -30,7 +30,7 @@ function trUpper(str) {
 }
 
 function formatPrice(fiyat) {
-  if (typeof fiyat === 'number') return fiyat > 0 ? `${fiyat} BİN` : '';
+  if (typeof fiyat === 'number') return fiyat > 0 ? (fiyat >= 1000 ? `${+(fiyat / 1000).toFixed(2)}M` : `${fiyat}K`) : '';
   return trUpper(fiyat);
 }
 

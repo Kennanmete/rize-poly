@@ -76,6 +76,7 @@ const linkeYaz = (kod) => history.replaceState(null, '', `${location.pathname}${
 
 export function uzakBaglanti({ url }) {
   const odaDinleyiciler = [];
+  const sureDinleyiciler = [];
   const hataDinleyiciler = [];
   const kopmaDinleyiciler = [];
   const baglandiDinleyiciler = [];
@@ -143,6 +144,8 @@ export function uzakBaglanti({ url }) {
     } else if (mesaj.t === 'olaylar') {
       komutBekliyor = false;
       dinleyici?.(mesaj);
+    } else if (mesaj.t === 'sure') {
+      for (const cb of sureDinleyiciler) cb(mesaj);
     } else if (mesaj.t === 'hata') {
       if (geriKod) {
         // Oda silinmiş: oda ekranı açıksa sayfa baştan kurulup giriş ekranına dönülür
@@ -212,6 +215,7 @@ export function uzakBaglanti({ url }) {
     },
     dinle(cb) { dinleyici = cb; },
     odaDinle(cb) { odaDinleyiciler.push(cb); },
+    sureDinle(cb) { sureDinleyiciler.push(cb); },
     hataDinle(cb) { hataDinleyiciler.push(cb); },
     kopmaDinle(cb) {
       kopmaDinleyiciler.push(cb);
@@ -225,6 +229,19 @@ export function uzakBaglanti({ url }) {
       yolla({ t: 'komut', komut });
     },
     oynatildi(no) { yolla({ t: 'oynatildi', no }); },
+    ayril() {
+      const kod = oda?.kod ?? kimlik?.kod;
+      bitti = true;
+      clearTimeout(zamanlayici);
+      if (kod) unut(kod);
+      else {
+        kimlik = null;
+        sekmeDepo.sil(SEKME);
+      }
+      linkeYaz('');
+      try { soket?.close(); } catch { /* zaten kapalı */ }
+      location.reload();
+    },
     // Yalnız testler için
     kapat() {
       bitti = true;

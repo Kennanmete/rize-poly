@@ -33,7 +33,7 @@ class Model:
         for i in range(int(sy/.45)+1): s.box(x+a-.28,y-b+i*sy/int(sy/.45),z-.24,.62,.09,.1,'ahsap_dik')
     def win(s,x,y,z,w,h,d='y-',lit=0,shut=True,box=False):  # d: y- (on), x+ , x-
         o=s.M; s.M=o@Matrix.Translation((x,y,z))@Matrix.Rotation({'y-':0,'x+':math.pi/2,'x-':-math.pi/2,'y+':math.pi}[d],4,'Z')
-        a,b=w/2,h/2; f='ahsap_dik'; u=lit%4/4; yy=.02; s.poly([(-a,yy,-b),(a,yy,-b),(a,yy,b),(-a,yy,b)],'pencere' if lit>=0 else 'cam',(0,1,0),[(u,0),(u+.25,0),(u+.25,1),(u,1)])
+        a,b=w/2,h/2; f='ahsap_dik'; u=lit%4/4; yy=-.012; s.poly([(-a,yy,-b),(a,yy,-b),(a,yy,b),(-a,yy,b)],'pencere' if lit>=0 else 'cam',(0,1,0),[(u,0),(u+.25,0),(u+.25,1),(u,1)])
         for sx in(-1,1): s.box(sx*(a+.05),-.05,-b-.1,.1,.16,h+.2,f)
         s.box(0,-.05,b,w+.3,.18,.12,f); s.box(0,-.1,-b-.1,w+.36,.3,.08,f); s.box(0,-.02,-b,.05,.06,h,f); s.box(0,-.02,.12*h,w,.06,.045,f)
         if shut:
