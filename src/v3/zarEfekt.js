@@ -534,9 +534,9 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
     }
 
     if (aktifStil === 'normal') {
-      toplamSure = 0.62;
-      ciftBas = 0.34;
-      ciftBit = 0.44;
+      toplamSure = 0.78;
+      ciftBas = 0.44;
+      ciftBit = 0.56;
       const aci = PI * 0.72 + (Math.random() - 0.5) * 0.85;
       const dx = Math.cos(aci);
       const dz = Math.sin(aci);
@@ -627,10 +627,10 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
     return aktifStil;
   }
 
-  // --- STIL NORMAL: HIZLI VE AKICI STANDART ZAR (~0.62s) ---
+  // --- STIL NORMAL: BUSINESS TOUR TEMPOSUNDA AKICI STANDART ZAR (~0.78s) ---
   function guncelleNormal(t, dt) {
-    const T_IN1 = 0.36;
-    const T_IN2 = 0.51;
+    const T_IN1 = 0.46;
+    const T_IN2 = 0.65;
     for (let i = 0; i < 2; i++) {
       const d = durum[i];
       const z = d.z;

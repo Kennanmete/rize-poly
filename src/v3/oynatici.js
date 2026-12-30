@@ -155,7 +155,8 @@ export function oynaticiKur({
     bina.tekelGuncelle?.(tekelSet);
     bina.durumIsaretGuncelle?.(kesintiSet);
 
-    // Festival işaretçisi
+    // Festival işaretçisi ve maç başı 3 özel bölge (×2) 3D bayrak/flama süslemesi
+    bina.ozelBolgeAyarla?.(motor.ozelBolgeler);
     if (motor.festival.kare !== null && motor.festival.kare !== undefined) {
       bina.festivalAyarla(motor.festival.kare, motor.festival.carpan);
     } else {
@@ -216,15 +217,17 @@ export function oynaticiKur({
     y.t = 0;
 
     y.sign = Math.sign((y.b.x-y.a.x)-(y.b.z-y.a.z));
-    // Business Tour akıcılığı + son 3 kare gerilimli yavaşlama!
+    // Business Tour dengeli zıplama temposu + son 3 kare gerilimli yavaşlama!
     let adimSure;
     if (y.toplam > 3) {
-      if (y.kalan > 3) adimSure = 0.15;
-      else if (y.kalan === 3) adimSure = 0.27;
-      else if (y.kalan === 2) adimSure = 0.35;
-      else adimSure = 0.45;
+      if (y.kalan > 3) adimSure = 0.24;
+      else if (y.kalan === 3) adimSure = 0.32;
+      else if (y.kalan === 2) adimSure = 0.40;
+      else adimSure = 0.48;
     } else {
-      adimSure = y.kalan === 1 ? 0.35 : 0.22;
+      if (y.kalan === 3) adimSure = 0.28;
+      else if (y.kalan === 2) adimSure = 0.36;
+      else adimSure = 0.44;
     }
     y.s = 1 / adimSure;
     p.poz = { ...piyonKaresi(0), at:y.from, sign:y.sign };
@@ -439,7 +442,7 @@ export function oynaticiKur({
           inen = e.oyuncuId;
           const odul = odulAl(olaylar, i, e.oyuncuId);
           await adimYurut(e.oyuncuId, e.adim, {
-            baslangicBekle: zar ? 0.22 : 0,
+            baslangicBekle: zar ? 0.48 : 0,
             geriSay: Boolean(zar),
             gecisOdulu: odul?.sebep === 'gecis' ? odul.tutar : 0,
           });
@@ -581,7 +584,9 @@ export function oynaticiKur({
 
         case 'satis':
           satisUygula(e);
+          ses?.zarCarp?.(0.85);
           tazele();
+          await bekle(480);
           break;
 
         case 'iflas': {
@@ -862,11 +867,15 @@ export function oynaticiKur({
     tazele();
   }
 
-  // Otomatik satış ve iflasın aynadaki karşılığı
+  // Otomatik satış ve iflasın aynadaki karşılığı (3D bina yıkım animasyonlu!)
   function satisUygula(e) {
     const o = motor.oyuncuGetir(e.oyuncuId);
     const bosalt = (id) => {
-      motor.mulkler[id] = { sahip: null, seviye: 0 };
+      if (bina?.durum?.[id]) {
+        bina.yik?.(id);
+        pufOynat(yapiNokta(id), 1.35);
+      }
+      motor.mulkler[id] = { sahip: null, seviye: 0, kesintiTur: 0 };
       if (motor.festival.kare === id) {
         motor.festival.kare = null;
         motor.festival.carpan = 1;

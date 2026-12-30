@@ -372,3 +372,178 @@ export function insaBaslat({
 
   return { guncelle, bitir };
 }
+
+/**
+ * 3D Bina Yıkım Animasyonu (Satış / İflas / Heyelan):
+ * Bina önce sarsılır, sonra yana devrilip yere çökerken etrafa taş/ahşap/çatı molozları ve toz halkası saçar.
+ */
+export function yikimBaslat({
+  grup,
+  masa,
+  pozisyon,
+  rotY = 0,
+  boy = 6.0,
+  catiRenk = '#d9534f',
+}) {
+  const sure = 0.68;
+  const h = Math.max(0.38, boy * TEMEL_OLCEK);
+  const bazPos = pozisyon.clone();
+  const bazRotY = rotY;
+  const devrilYon = Math.random() > 0.5 ? 1 : -1;
+
+  const kok = new THREE.Group();
+  kok.position.copy(bazPos);
+  kok.rotation.y = bazRotY;
+  masa.add(kok);
+
+  // Toz şok halkası
+  const halkaMat = new THREE.MeshBasicMaterial({
+    color: '#d8ccb2',
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const halka = new THREE.Mesh(HALKA_GEO, halkaMat);
+  halka.position.y = 0.025;
+  halka.scale.setScalar(0.35);
+  kok.add(halka);
+
+  // 18 adet yerçekimli 3D enkaz/moloz bloğu
+  const adet = 18;
+  const blokMesh = new THREE.InstancedMesh(BLOK_GEO, BLOK_MAT, adet);
+  blokMesh.frustumCulled = false;
+  blokMesh.castShadow = true;
+  blokMesh.receiveShadow = false;
+  kok.add(blokMesh);
+
+  const catiCol = new THREE.Color(catiRenk || '#c85a3a');
+  const ahsapCol = new THREE.Color('#7a5436');
+  const tozCol = new THREE.Color('#c8bea6');
+  const moloz = [];
+
+  for (let i = 0; i < adet; i++) {
+    const aci = (i / adet) * PI * 2 + (Math.random() - 0.5) * 0.45;
+    const hizYatay = 0.55 + Math.random() * 1.15;
+    const hizY = 1.15 + Math.random() * 1.65;
+    const r0 = 0.06 + Math.random() * 0.24;
+    const y0 = 0.08 + Math.random() * h * 0.78;
+    moloz.push({
+      x: Math.cos(aci) * r0,
+      y: y0,
+      z: Math.sin(aci) * r0,
+      vx: Math.cos(aci) * hizYatay,
+      vy: hizY,
+      vz: Math.sin(aci) * hizYatay,
+      rx: Math.random() * PI * 2,
+      ry: Math.random() * PI * 2,
+      rz: Math.random() * PI * 2,
+      vrx: (Math.random() - 0.5) * 14,
+      vry: (Math.random() - 0.5) * 14,
+      vrz: (Math.random() - 0.5) * 14,
+      ebat: 0.045 + Math.random() * 0.055,
+      basla: 0.06 + Math.random() * 0.12,
+    });
+    const r = i % 4;
+    _renk.copy(r === 0 ? catiCol : r === 1 ? RENK_TAS : r === 2 ? ahsapCol : tozCol);
+    blokMesh.setColorAt(i, _renk);
+    blokMesh.setMatrixAt(i, _sifirMat);
+  }
+  if (blokMesh.instanceColor) blokMesh.instanceColor.needsUpdate = true;
+  blokMesh.instanceMatrix.needsUpdate = true;
+
+  let gecen = 0;
+  let bitti = false;
+
+  function bitir() {
+    if (bitti) return;
+    bitti = true;
+    if (grup) {
+      grup.removeFromParent();
+      grup.clear();
+    }
+    kok.removeFromParent();
+    halkaMat.dispose();
+    blokMesh.dispose();
+  }
+
+  function guncelle(dt) {
+    if (bitti) return false;
+    const d = Math.max(0, Math.min(dt || 0, 0.05));
+    gecen += d;
+    const u = Math.min(1, gecen / sure);
+    if (u >= 1) {
+      bitir();
+      return false;
+    }
+
+    // 1. Bina sarsıntısı (0..0.18) -> yana eğilerek yere çökme (0.18..0.64)
+    if (grup) {
+      if (u < 0.18) {
+        const k = u / 0.18;
+        const tit = Math.sin(gecen * 78) * 0.048 * (1 - k * 0.25);
+        grup.position.set(bazPos.x + tit, bazPos.y, bazPos.z - tit * 0.7);
+        grup.rotation.set(0, bazRotY, tit * 2.2);
+        grup.scale.set(TEMEL_OLCEK * (1 + k * 0.06), TEMEL_OLCEK * (1 - k * 0.08), TEMEL_OLCEK * (1 + k * 0.06));
+      } else if (u < 0.64) {
+        const k = (u - 0.18) / 0.46;
+        const e = k * k;
+        const tit = Math.sin(gecen * 55) * 0.028 * (1 - k);
+        grup.position.set(bazPos.x + tit, bazPos.y - e * h * 0.45, bazPos.z + tit * 0.5);
+        grup.rotation.set(e * 0.35 * devrilYon, bazRotY + e * 0.18 * devrilYon, e * 0.45 * devrilYon);
+        const sx = TEMEL_OLCEK * (1 + 0.24 * Math.sin(k * PI) * (1 - e * 0.5)) * (1 - e * 0.72);
+        const sy = TEMEL_OLCEK * Math.max(0.01, 1 - e * 0.98);
+        grup.scale.set(Math.max(0.002, sx), Math.max(0.002, sy), Math.max(0.002, sx));
+      } else {
+        grup.visible = false;
+      }
+    }
+
+    // 2. Genişleyen toz halkası
+    const hk = Math.min(1, u / 0.62);
+    const he = 1 - Math.pow(1 - hk, 2.4);
+    halka.scale.setScalar(0.35 + he * 1.45);
+    halkaMat.opacity = Math.max(0, 0.72 * (1 - hk) * (1 - hk));
+
+    // 3. Yerçekimli enkaz küpleri
+    for (let i = 0; i < adet; i++) {
+      const m = moloz[i];
+      if (gecen < m.basla) {
+        blokMesh.setMatrixAt(i, _sifirMat);
+        continue;
+      }
+      m.vy -= 6.8 * d;
+      m.x += m.vx * d;
+      m.y += m.vy * d;
+      m.z += m.vz * d;
+      if (m.y < 0.03) {
+        m.y = 0.03;
+        if (m.vy < 0) {
+          m.vy = -m.vy * 0.32;
+          m.vx *= 0.68;
+          m.vz *= 0.68;
+        }
+      }
+      m.rx += m.vrx * d;
+      m.ry += m.vry * d;
+      m.rz += m.vrz * d;
+
+      const kalan = Math.max(0, 1 - Math.max(0, (u - 0.58) / 0.42));
+      const sc = m.ebat * kalan;
+      if (sc <= 0.002) {
+        blokMesh.setMatrixAt(i, _sifirMat);
+        continue;
+      }
+      _pos.set(m.x, m.y, m.z);
+      _euler.set(m.rx, m.ry, m.rz);
+      _quat.setFromEuler(_euler);
+      _scl.setScalar(sc);
+      _mat4.compose(_pos, _quat, _scl);
+      blokMesh.setMatrixAt(i, _mat4);
+    }
+    blokMesh.instanceMatrix.needsUpdate = true;
+    return true;
+  }
+
+  return { guncelle, bitir };
+}

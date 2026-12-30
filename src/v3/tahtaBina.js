@@ -2,7 +2,7 @@ import { masayaOde, masadaKiraOde } from './masaOdeme.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KARELER, kare, yerel, yapiNokta } from './tahtaVeri.js';
-import { insaBaslat } from './insaEfekt.js';
+import { insaBaslat, yikimBaslat } from './insaEfekt.js';
 
 export const SEVIYE_AD = ['Arsa', '1 Ev', '2 Ev', 'Konak', 'Otel'];
 
@@ -87,10 +87,142 @@ export function binaSistemi({ masa, glb, M, OY }) {
   const gruplar = new Map();
   const seritler = new Map();
   const animler = new Map();
+  const yikimlar = new Set();
   const tekelKareler = new Set();
   const kesintiKareler = new Set();
   const geciciRenk = new THREE.Color();
   let tekelZaman = 0;
+
+  // ---------- Business Tour Tarzi 3D Ozel Bolge (x2) Bayrak & Flama Suslemesi ----------
+  const ozelSusGrup = new THREE.Group();
+  ozelSusGrup.name = 'ozel_bolge_susler';
+  masa.add(ozelSusGrup);
+  const ozelSusHarita = new Map(); // kareId -> { grup, afis, flamalar, faz }
+  let ozelImza = '';
+  let ozelZaman = 0;
+
+  const direkGeo = new THREE.CylinderGeometry(0.017, 0.022, 0.96, 8);
+  const direkMat = new THREE.MeshStandardMaterial({ color: '#c8a15a', roughness: 0.42, metalness: 0.48 });
+  const topuzGeo = new THREE.SphereGeometry(0.036, 10, 8);
+  const topuzMat = new THREE.MeshBasicMaterial({ color: '#ffe596' });
+  const flamaGeo = new THREE.ConeGeometry(0.055, 0.12, 3);
+  flamaGeo.rotateX(PI);
+  const flamaMatlar = [
+    new THREE.MeshStandardMaterial({ color: '#e65532', emissive: '#99220e', emissiveIntensity: 0.25, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: '#f2be3c', emissive: '#996d12', emissiveIntensity: 0.25, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: '#2ea376', emissive: '#0e5238', emissiveIntensity: 0.25, roughness: 0.55 }),
+  ];
+
+  function ozelAfisDoku() {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 96;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    // Sicak altin-turuncu festival bayragi (Business Tour gorselindeki turuncu/altin asili afis!)
+    const grad = g.createLinearGradient(0, 0, 0, 96);
+    grad.addColorStop(0, '#ffae2b');
+    grad.addColorStop(0.55, '#eb741c');
+    grad.addColorStop(1, '#c94c14');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.roundRect(6, 8, 244, 80, 14);
+    g.fill();
+    g.strokeStyle = '#fff3c4';
+    g.lineWidth = 6;
+    g.stroke();
+
+    // Yanlarda minik yildiz susleri
+    g.fillStyle = '#fff5cc';
+    g.font = '900 32px "Segoe UI", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('★', 42, 49);
+    g.fillText('★', 214, 49);
+
+    // Ortada kocaman net x2 yazisi
+    g.font = '900 56px "Segoe UI", Arial, sans-serif';
+    g.lineWidth = 8;
+    g.strokeStyle = '#4a1706';
+    g.strokeText('×2', 128, 51);
+    g.fillStyle = '#ffffff';
+    g.fillText('×2', 128, 51);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const ozelAfisMat = new THREE.MeshBasicMaterial({
+    map: ozelAfisDoku(),
+    transparent: true,
+    side: THREE.DoubleSide,
+  });
+  const ozelAfisGeo = new THREE.PlaneGeometry(0.84, 0.30);
+
+  function ozelSusOlustur(kareId) {
+    const k = kare(kareId);
+    const p = yapiNokta(kareId);
+    const grup = new THREE.Group();
+    grup.name = `ozel_sus_${kareId}`;
+    grup.position.set(p.x, 0.025, p.z);
+    grup.rotation.y = k.r * (PI / 2);
+
+    // Arsa kenarlarinda iki dik bayrak diregi (ev dikilse de arkasinda/ustunde super gorunur!)
+    const direkX = 0.48;
+    const direkZ = -0.32;
+    for (const s of [-1, 1]) {
+      const direk = new THREE.Mesh(direkGeo, direkMat);
+      direk.position.set(s * direkX, 0.48, direkZ);
+      direk.castShadow = true;
+      grup.add(direk);
+
+      const topuz = new THREE.Mesh(topuzGeo, topuzMat);
+      topuz.position.set(s * direkX, 0.98, direkZ);
+      grup.add(topuz);
+    }
+
+    // Iki direk arasinda asili ×2 bayram afisi (y = 0.80, hafif kavisli salinim)
+    const afis = new THREE.Mesh(ozelAfisGeo, ozelAfisMat);
+    afis.position.set(0, 0.80, direkZ);
+    afis.renderOrder = 7;
+    grup.add(afis);
+
+    // Iki direk arasinda renkli ucgen bayrakciklar (bunting)
+    const flamalar = [];
+    for (let i = 0; i < 5; i++) {
+      const u = (i + 0.5) / 5;
+      const fx = -direkX + 0.10 + u * (direkX * 2 - 0.20);
+      const sarkma = Math.sin(u * PI) * 0.07;
+      const fl = new THREE.Mesh(flamaGeo, flamaMatlar[i % flamaMatlar.length]);
+      fl.position.set(fx, 0.58 - sarkma, direkZ + 0.02);
+      grup.add(fl);
+      flamalar.push(fl);
+    }
+
+    ozelSusGrup.add(grup);
+    return { grup, afis, flamalar, faz: kareId * 0.7 };
+  }
+
+  function ozelBolgeAyarla(idler = []) {
+    const liste = Array.isArray(idler)
+      ? idler.map(Number).filter((id) => Number.isInteger(id) && YAPI_TURLERI.has(KARELER[id]?.tur))
+      : [];
+    const imza = liste.slice().sort((a, b) => a - b).join(',');
+    if (imza === ozelImza) return;
+    ozelImza = imza;
+
+    for (const rec of ozelSusHarita.values()) {
+      rec.grup.removeFromParent();
+    }
+    ozelSusHarita.clear();
+    for (const id of liste) {
+      ozelSusHarita.set(id, ozelSusOlustur(id));
+    }
+  }
 
   function seritNormalAyarla(serit) {
     const renk = OY[serit.userData.sahip]?.c ?? '#ffffff';
@@ -408,9 +540,43 @@ export function binaSistemi({ masa, glb, M, OY }) {
     return vardi || Boolean(eski) || Boolean(eskiSerit);
   }
 
+  function yik(kareId) {
+    const id = Number(kareId);
+    if (animler.has(id)) {
+      animler.get(id).bitir();
+      animler.delete(id);
+    }
+    const eskiSerit = seritler.get(id);
+    if (eskiSerit) {
+      eskiSerit.removeFromParent();
+      eskiSerit.material?.dispose?.();
+      seritler.delete(id);
+    }
+    const eskiDurum = durum[id];
+    delete durum[id];
+    const eskiGrup = gruplar.get(id);
+    if (!eskiGrup) return Boolean(eskiDurum || eskiSerit);
+    gruplar.delete(id);
+
+    const lv = eskiDurum?.seviye ?? 0;
+    const sahip = eskiDurum?.sahip ?? 0;
+    const efekt = yikimBaslat({
+      grup: eskiGrup,
+      masa,
+      pozisyon: eskiGrup.position,
+      rotY: eskiGrup.rotation.y,
+      boy: MODEL_BOY[lv] ?? 5.5,
+      catiRenk: OY[sahip]?.c ?? '#d9534f',
+    });
+    yikimlar.add(efekt);
+    return true;
+  }
+
   function hepsiSil() {
     for (const efekt of animler.values()) efekt.bitir();
     animler.clear();
+    for (const y of yikimlar) y.bitir();
+    yikimlar.clear();
     for (const id of new Set([...gruplar.keys(), ...seritler.keys()])) sil(id);
     for (const id of Object.keys(durum)) delete durum[id];
     tekelKareler.clear();
@@ -564,6 +730,26 @@ export function binaSistemi({ masa, glb, M, OY }) {
       }
     }
 
+    if (yikimlar.size > 0) {
+      aktif = true;
+      for (const efekt of yikimlar) {
+        if (!efekt.guncelle(d)) {
+          yikimlar.delete(efekt);
+        }
+      }
+    }
+
+    if (ozelSusHarita.size > 0) {
+      ozelZaman += d;
+      for (const rec of ozelSusHarita.values()) {
+        rec.afis.rotation.x = Math.sin(ozelZaman * 2.6 + rec.faz) * 0.08;
+        rec.afis.position.y = 0.80 + Math.sin(ozelZaman * 2.2 + rec.faz) * 0.015;
+        for (let i = 0; i < rec.flamalar.length; i++) {
+          rec.flamalar[i].rotation.x = Math.sin(ozelZaman * 3.8 + rec.faz + i * 0.7) * 0.14;
+        }
+      }
+    }
+
     if (vurgular.size > 0) {
       aktif = true;
       for (const [id, v] of vurgular) {
@@ -677,9 +863,11 @@ export function binaSistemi({ masa, glb, M, OY }) {
     kiraVurgu,
     kur,
     sil,
+    yik,
     kaldir: sil,
     sifirla,
     festivalAyarla,
+    ozelBolgeAyarla,
     tekelGuncelle,
     durumIsaretGuncelle,
     yukselt,

@@ -247,6 +247,12 @@ export function devPanelKur({
         ses?.sans?.(true);
         kirTetikle?.(6);
       }],
+      ['💥 Bina Yık', () => {
+        if (!bina?.al?.(hedefKare)) bina?.kur?.(hedefKare, 0, 2, false, false);
+        bina?.yik?.(hedefKare);
+        ses?.zarCarp?.(0.95);
+        kirTetikle?.(10);
+      }],
     ];
     for (const [etiket, fn] of ekstraBina) {
       const btn = el('button', 'dev-btn', etiket);
