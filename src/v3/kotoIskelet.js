@@ -24,7 +24,7 @@ export function kotoIskeleti(material, width, height, faceTexture, poseGroups = 
   const pelvis = joint('pelvis', null, 83, 251);
   const chest = joint('chest', pelvis, 83, 215);
   const head = joint('head', chest, 84, 84);
-  const moveHead = faceTexture && kotoYuzu(head, faceTexture, px, opts?.faceCfg ?? null);
+  const moveHead = faceTexture && kotoYuzu(head, faceTexture, px, opts?.faceCfg ?? null, opts?.drawnFace ?? null);
   const limbs = [-1, 1].map((side, i) => {
     const shoulder = joint('shoulder'+i, chest, i ? 135 : 33, 118);
     const elbow = joint('elbow'+i, shoulder, i ? 145 : 23, 185);
@@ -211,36 +211,50 @@ export function kotoIskeleti(material, width, height, faceTexture, poseGroups = 
       }
     }
 
-    // Calm natural head behavior: tesbih keeps the head steady, telefon/klavye gently tilts slightly downward.
+    // Canlı yüz mikro-animasyonları: her karakterde rüzgarlı saç, ifade veren kaş ve canlı ağız/tebessüm!
     if (moveHead) {
-      let headDraw = drawing;
+      const ft = reduced ? 0 : (time + timeOffset);
+      // Doğal aralıklarla hafif kaş kalkması (düşünme / etrafa bakınma ifadesi)
+      const browWave = Math.sin(ft * 0.72) * Math.sin(ft * 0.31 + 1.1);
+      let browVal = reduced ? 0 : Math.max(-0.22, browWave * 0.62);
+      // Hafif nefes alan / tebessüm eden canlı dudak kıpırtısı
+      let smileVal = reduced ? 0 : (0.18 + 0.42 * Math.sin(ft * 0.58 + 0.4) * Math.cos(ft * 0.27));
+      let talkVal = 0;
+
+      let headDraw = { ...drawing, brow: browVal, smile: smileVal, talk: talkVal, faceTime: ft };
       if (activeGroup === 'telefon') {
         headDraw = {
-          ...drawing,
+          ...headDraw,
           nod: drawing.nod + 0.075 * activeEnv,
           look: -0.55 * activeEnv,
           touch: 0,
+          brow: browVal - 0.25 * activeEnv,
+          smile: smileVal + 0.35 * Math.sin(ft * 2.1) * activeEnv,
         };
       } else if (activeGroup === 'klavye') {
         headDraw = {
-          ...drawing,
+          ...headDraw,
           nod: drawing.nod + 0.085 * activeEnv,
           look: Math.sin(time * 2.2) * 0.22 * activeEnv,
           touch: 0,
+          brow: (0.28 * Math.sin(time * 3.1) - 0.12) * activeEnv,
+          smile: 0.25 * activeEnv,
         };
       } else if (activeGroup === 'konus') {
-        // Kendi kendine boş boş konuşma: hararetli kafa sallama + sağa sola bakınma + ritmik hece ağız hareketi!
+        // Kendi kendine boş boş konuşma: hararetli kafa sallama + oynayan kaşlar + ritmik hece ağız hareketi!
         const hece = Math.max(0, Math.sin(time * 16.5) * 0.65 + Math.sin(time * 9.3 + 0.8) * 0.35);
         const durak = 0.55 + 0.45 * Math.sin(time * 2.7);
         headDraw = {
-          ...drawing,
+          ...headDraw,
           nod: drawing.nod + Math.sin(time * 6.4) * 0.048 * activeEnv,
           look: Math.sin(time * 2.6) * 0.85 * activeEnv,
           touch: Math.sin(time * 3.5) * 1.45 * activeEnv,
+          brow: (0.35 + 0.55 * Math.sin(time * 4.4)) * activeEnv,
+          smile: 0.35 * activeEnv,
           talk: Math.min(1, hece * durak * 1.25) * activeEnv,
         };
       } else if (activeGroup === 'tesbih') {
-        headDraw = { ...drawing, touch: 0 };
+        headDraw = { ...headDraw, touch: 0, brow: browVal + 0.22 * Math.sin(ft * 1.4) * activeEnv };
       }
       moveHead(stance, headDraw);
     }

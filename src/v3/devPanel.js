@@ -392,9 +392,18 @@ export function devPanelKur({
     kartBolum.append(kartBaslikSatir, kartAcBtn);
     govde.append(kartBolum);
 
-    // 5c. Karakter Animasyon Testi (Koto Tesbih/Telefon + Anıl A4Tech Katip Klavye) & Bağımsız 3D Teaser
+    // 5c. Karakter Animasyon Testi & Kafa Stili Kıyaslama (F2'den anında değiştir!)
     const rigBul = (id) => P?.find((x) => x.kimlik === id)?.rig;
-    bolumEkle(govde, 'Karakter Animasyonları', [
+    const kafaModu = (mod) => {
+      for (const p of P || []) {
+        p.rig?.mesh?.getObjectByName?.('KotoFace')?.userData?.setFaceMode?.(mod);
+      }
+      kirTetikle?.(4);
+    };
+    bolumEkle(govde, 'Karakter & Kafa Stili', [
+      ['🎨 Çizim Kafa (1)', () => kafaModu('cizim'), 'vurgu'],
+      ['✨ Foto+Shader (2)', () => kafaModu('shader'), 'vurgu'],
+      ['📷 Orijinal Foto', () => kafaModu('foto')],
       ['📿 Koto Tesbih', () => { rigBul('koto')?.tepkiVer?.('tesbih', 4.0); kirTetikle?.(4); }, 'vurgu'],
       ['📱 Koto Telefon', () => { rigBul('koto')?.tepkiVer?.('telefon', 5.0); kirTetikle?.(4); }, 'vurgu'],
       ['⌨️ Anıl Klavye', () => { rigBul('anil')?.tepkiVer?.('klavye', 5.5); kirTetikle?.(4); }, 'vurgu'],

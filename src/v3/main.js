@@ -40,30 +40,45 @@ let kareMat = [], secimVurgu = () => {}, varisYak = () => {}, adimYak = () => {}
 const hdDoku = import.meta.glob('./{koto,anil,jokman}/*.png', { eager: true, import: 'default' });
 const kotoDoku = hdDoku;
 const HD_AYAR = {
-  koto: { poseCanvasW: 264, faceCfg: null },
+  koto: {
+    poseCanvasW: 264,
+    neckRows: [[79, 64, 100, 64, 83], [86, 56, 108, 56, 86], [91, 50, 113, 50, 91]],
+    faceCfg: {
+      w: 1221, h: 1288, fw: 59.5, xOff: 0.4, yOff: 34.0, zOff: 9.0,
+      dxL: 340, dxR: 815, eyeRx: 145,
+      topY: 635, botY: 678, skinOff: 14,
+      hairEndY: 360, browY: 582, browRy: 44,
+      mouthX: 580, mouthY: 978, mouthRx: 195,
+      jawStart: 1260, jawEnd: 1130,
+      color: 0xd6c4b0,
+    },
+  },
   anil: {
     poseCanvasW: 296,
     timeOffset: 3.1,
-    neckRows: [[83, 66, 104, 66, 83], [88, 54, 114, 54, 88], [93, 40, 128, 40, 93]],
+    neckRows: [[81, 63, 102, 63, 83], [86, 57, 108, 57, 86], [92, 48, 115, 48, 92]],
     faceCfg: {
-      w: 611, h: 875, fw: 59.0, xOff: -0.6, yOff: 26.5, zOff: 7.2,
-      dxL: 185, dxR: 417, eyeRx: 66,
-      topY: 410, botY: 446, skinOff: 10,
+      w: 611, h: 875, fw: 51.5, xOff: -0.6, yOff: 35.4, zOff: 7.2,
+      dxL: 184, dxR: 424, eyeRx: 68,
+      topY: 416, botY: 454, skinOff: 10,
+      hairEndY: 190, browY: 378, browRy: 30,
+      mouthX: 302, mouthY: 682, mouthRx: 106,
       jawStart: 855, jawEnd: 755,
-      color: 0xd9bfa4,
+      color: 0xd6c4b0,
     },
   },
   jokman: {
     poseCanvasW: 296,
     timeOffset: 6.2,
-    neckRows: [[82, 59, 104, 59, 82], [87, 54, 110, 54, 87], [92, 49, 115, 49, 92]],
+    neckRows: [[80, 61, 102, 61, 82], [86, 56, 109, 56, 86], [92, 49, 115, 49, 92]],
     faceCfg: {
-      w: 640, h: 835, fw: 61.0, xOff: -1.6, yOff: 27.5, zOff: 7.4,
-      dxL: 210, dxR: 426, eyeRx: 62,
-      topY: 414, botY: 448, skinOff: 10,
-      mouthX: 318, mouthY: 664, mouthRx: 66,
+      w: 640, h: 835, fw: 54.0, xOff: -1.4, yOff: 35.0, zOff: 7.4,
+      dxL: 204, dxR: 426, eyeRx: 64,
+      topY: 412, botY: 446, skinOff: 10,
+      hairEndY: 280, browY: 370, browRy: 30,
+      mouthX: 318, mouthY: 662, mouthRx: 88,
       jawStart: 818, jawEnd: 725,
-      color: 0xdcc4a8,
+      color: 0xd6c4b0,
     },
   },
 };
@@ -156,11 +171,13 @@ const P = OY.map((o, i) => {
   });
   const { uAktif } = hd ? { uAktif: { value: 0 } } : karakterMalzemeYukselt(m, { rim, yan, tx, uRain });
   const face = hd && hdDoku[`./${o.s}/yuz.png`] ? TL.load(hdDoku[`./${o.s}/yuz.png`]) : null;
-  if (face) {
-    face.colorSpace = THREE.SRGBColorSpace;
-    face.magFilter = THREE.LinearFilter;
-    face.minFilter = THREE.LinearMipmapLinearFilter;
-    face.anisotropy = 4;
+  const drawnFace = hd && hdDoku[`./${o.s}/yuz_cizim.png`] ? TL.load(hdDoku[`./${o.s}/yuz_cizim.png`]) : null;
+  for (const ft of [face, drawnFace]) {
+    if (!ft) continue;
+    ft.colorSpace = THREE.SRGBColorSpace;
+    ft.magFilter = THREE.LinearFilter;
+    ft.minFilter = THREE.LinearMipmapLinearFilter;
+    ft.anisotropy = 4;
   }
   const poseGroups = {};
   const overlayTextures = {};
@@ -184,7 +201,8 @@ const P = OY.map((o, i) => {
       }
     }
   }
-  const rig = hd ? kotoIskeleti(m, bw, bh, face, poseGroups, overlayTextures, HD_AYAR[o.s] ?? null) : null;
+  const hdOpt = HD_AYAR[o.s] ? { ...HD_AYAR[o.s], drawnFace } : (drawnFace ? { drawnFace } : null);
+  const rig = hd ? kotoIskeleti(m, bw, bh, face, poseGroups, overlayTextures, hdOpt) : null;
   const e = rig?.mesh ?? new THREE.Mesh(g, m);
   e.castShadow = true; e.rotation.y = PI / 4;
   const gs = piyonGolgesi();
