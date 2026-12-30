@@ -12,8 +12,16 @@ const YER_Y = 0.37;
 const MAX_R = 1.25;
 const MIN_MESAFE = 1.05;
 
-// 6 arcade atis stili
-const STILLER = ['kavga', 'horon', 'ucus', 'yildirim', 'pinball', 'tokat'];
+// 1 hizli standart + 6 ozel arcade atis stili
+const STILLER = ['normal', 'kavga', 'horon', 'ucus', 'yildirim', 'pinball', 'tokat'];
+const OZEL_AGIRLIK = [
+  ['kavga', 20],
+  ['horon', 20],
+  ['ucus', 20],
+  ['yildirim', 16],
+  ['pinball', 16],
+  ['tokat', 8], // En nadir ve en degerli ozel animasyon!
+];
 
 function yedekKanatGeo() {
   const g = new THREE.ConeGeometry(0.028, 0.24, 4);
@@ -300,45 +308,43 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
     oncekiPos: new THREE.Vector3(),
   }));
 
-  let torba = [];
-  let sonStil = '';
-  let ilkAtis = true;
+  let sonOzelStil = '';
+  let normalSeri = 0;
+
+  function ozelStilSec() {
+    const adaylar = OZEL_AGIRLIK.filter(([ad]) => ad !== sonOzelStil);
+    const toplam = adaylar.reduce((s, [, w]) => s + w, 0);
+    let r = Math.random() * toplam;
+    let secilen = adaylar[0][0];
+    for (const [ad, w] of adaylar) {
+      r -= w;
+      if (r <= 0) {
+        secilen = ad;
+        break;
+      }
+    }
+    sonOzelStil = secilen;
+    return secilen;
+  }
 
   function stilSec(istek) {
     if (typeof istek === 'number' && istek >= 0 && istek < STILLER.length) {
-      ilkAtis = false;
-      sonStil = STILLER[istek];
-      return sonStil;
+      return STILLER[istek];
     }
     if (typeof istek === 'string' && STILLER.includes(istek)) {
-      ilkAtis = false;
-      sonStil = istek;
-      return sonStil;
+      return istek;
     }
-    if (ilkAtis) {
-      ilkAtis = false;
-      sonStil = 'tokat';
-      return sonStil;
+    // Standart hizli zar ~%80, ozel animasyonlar ~%20 (pity ile her macta en az 4-6 ozel garanti!)
+    const ozelOlasilik = Math.min(0.85, 0.14 + normalSeri * 0.045);
+    if (Math.random() < ozelOlasilik) {
+      normalSeri = 0;
+      return ozelStilSec();
     }
-    if (torba.length === 0) {
-      torba = STILLER.slice();
-      for (let i = torba.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = torba[i];
-        torba[i] = torba[j];
-        torba[j] = tmp;
-      }
-      if (torba[torba.length - 1] === sonStil) {
-        const ilk = torba[0];
-        torba[0] = torba[torba.length - 1];
-        torba[torba.length - 1] = ilk;
-      }
-    }
-    sonStil = torba.pop();
-    return sonStil;
+    normalSeri += 1;
+    return 'normal';
   }
 
-  let aktifStil = 'kavga';
+  let aktifStil = 'normal';
   let toplamSure = 1.15;
   let atisGucu = 0;
   // Temas yüksekliği ve son yüzler sabit kalır.
@@ -527,7 +533,18 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
       if (z.eks) z.eks.copy(d.eks1);
     }
 
-    if (aktifStil === 'kavga') {
+    if (aktifStil === 'normal') {
+      toplamSure = 0.62;
+      ciftBas = 0.34;
+      ciftBit = 0.44;
+      const aci = PI * 0.72 + (Math.random() - 0.5) * 0.85;
+      const dx = Math.cos(aci);
+      const dz = Math.sin(aci);
+      const yanX = -dz;
+      const yanZ = dx;
+      durum[0].bas.set(-dx * 2.5 + yanX * 0.45, YER_Y + 0.95, -dz * 2.5 + yanZ * 0.45);
+      durum[1].bas.set(-dx * 2.7 - yanX * 0.45, YER_Y + 1.05, -dz * 2.7 - yanZ * 0.45);
+    } else if (aktifStil === 'kavga') {
       toplamSure = 1.18;
       ciftBas = 0.70;
       ciftBit = 0.84;
@@ -608,6 +625,54 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
     bittiVerildi = false;
     sarsinti = 0;
     return aktifStil;
+  }
+
+  // --- STIL NORMAL: HIZLI VE AKICI STANDART ZAR (~0.62s) ---
+  function guncelleNormal(t, dt) {
+    const T_IN1 = 0.36;
+    const T_IN2 = 0.51;
+    for (let i = 0; i < 2; i++) {
+      const d = durum[i];
+      const z = d.z;
+      let px, pz, h;
+      let giris = 1;
+      if (t < T_IN1) {
+        const u = t / T_IN1;
+        const e = easeOutQuad(u);
+        px = lerp(d.bas.x, d.son.x, e);
+        pz = lerp(d.bas.z, d.son.z, e);
+        h = (1 - u) * 0.95 + 4 * u * (1 - u) * 0.92;
+        giris = u < 0.16 ? 0.35 + 0.65 * easeOutCubic(u / 0.16) : 1;
+        const rem = 1 - u;
+        donusUygula(d, rem * 9.5 * d.hizOlcek, rem * 3.8);
+      } else if (t < T_IN2) {
+        if ((d.olayBayrak & 1) === 0) {
+          d.olayBayrak |= 1;
+          darbeTetikle(d, d.son.x, d.son.z, 0.68, 0.24, 3, false);
+        }
+        const u = (t - T_IN1) / (T_IN2 - T_IN1);
+        px = d.son.x;
+        pz = d.son.z;
+        h = 4 * u * (1 - u) * 0.26;
+        const rem = 1 - u;
+        donusUygula(d, rem * rem * 1.4 * d.hizOlcek, rem * rem * 0.45);
+      } else {
+        if ((d.olayBayrak & 2) === 0) {
+          d.olayBayrak |= 2;
+          darbeTetikle(d, d.son.x, d.son.z, 0.26, 0.08, 1, false);
+        }
+        const u = clamp01((t - T_IN2) / Math.max(0.01, toplamSure - T_IN2));
+        px = d.son.x;
+        pz = d.son.z;
+        h = u < 0.65 ? 4 * (u / 0.65) * (1 - u / 0.65) * 0.045 : 0;
+        donusUygula(d, (1 - u) * 0.12, 0);
+      }
+      const ez = ezilmeHesapla(d, dt, giris);
+      const taban = h < 0.03 ? -(1 - ez.sy) * 0.35 : 0;
+      d.oncekiPos.copy(z.m.position);
+      z.m.position.set(px, YER_Y + sicrama(h) + taban, pz);
+      z.m.scale.set(ez.sxz, ez.sy, ez.sxz);
+    }
   }
 
   // --- STIL 0: KAFA KAFAYA KAVGA ---
@@ -1361,15 +1426,17 @@ export function zarSistemi({ masa, zar, yuzle, camera, ses }) {
       if (hitstop > 0) {
         hitstop = Math.max(0, hitstop - dt);
       } else {
-        let dtAnim = dt * (1 + .18 * atisGucu);
+        let dtAnim = dt * (1 + .18 * atisGucu) * (aktifStil === 'normal' ? 1 : 1.18);
         if (ciftMi && gecen >= ciftBas && gecen <= ciftBit) {
           const p = (gecen - ciftBas) / Math.max(0.01, ciftBit - ciftBas);
-          dtAnim *= (1 - 0.68 * Math.sin(p * PI));
+          dtAnim *= (1 - (aktifStil === 'normal' ? 0.35 : 0.55) * Math.sin(p * PI));
         }
 
         gecen += dtAnim;
 
-        if (aktifStil === 'kavga') {
+        if (aktifStil === 'normal') {
+          guncelleNormal(gecen, dtAnim);
+        } else if (aktifStil === 'kavga') {
           guncelleKavga(gecen, dtAnim);
         } else if (aktifStil === 'horon') {
           guncelleHoron(gecen, dtAnim);

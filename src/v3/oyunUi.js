@@ -384,30 +384,20 @@ export function oyunUiKur({ OY = [] } = {}) {
       liste.append(el('div', 'pf-bos', 'Henüz mülk yok'));
     } else {
       for (const m of mulkler) {
-        const satir = el('div', `pf-satir${m.ipotekli ? ' ipotekli' : ''}${m.kesintiTur > 0 ? ' kesinti' : ''}`);
+        const satir = el('div', `pf-satir${m.kesintiTur > 0 ? ' kesinti' : ''}`);
         const dot = el('span', 'pf-renk');
         dot.style.setProperty('--m-renk', m.renk || '#d19b54');
-        const ek = m.festivalCarpan > 1 ? ` ×${m.festivalCarpan}` : m.tekel ? ' ★' : '';
+        const ek = [
+          m.ozelBolge ? ' ★×2' : '',
+          m.festivalCarpan > 1 ? ` ×${m.festivalCarpan}` : m.tekel ? ' ★' : '',
+        ].join('');
         const isim = el('span', 'pf-isim');
         isim.append(document.createTextNode(`${m.ad}${ek}`));
-        if (m.ipotekli) isim.append(el('span', 'pf-etiket ipotek', 'İPOTEKLİ'));
         if (m.kesintiTur > 0) isim.append(el('span', 'pf-etiket kesinti', `⚡ KESİNTİ`));
         const seviye = el('span', `pf-seviye${m.seviye >= 4 ? ' otel' : ''}`, m.seviyeAd || 'Arsa');
-        const kiraMetin = m.ipotekli || m.kesintiTur > 0 ? 'Kira 0' : `Kira ${paraBicim(m.kira)}`;
+        const kiraMetin = m.kesintiTur > 0 ? 'Kira 0' : `Kira ${paraBicim(m.kira)}`;
         const kira = el('span', 'pf-kira', kiraMetin);
         satir.append(dot, isim, seviye, kira);
-        if (m.ipotekli && typeof veri.ipotekAcCb === 'function') {
-          const bedel = Number(m.ipotekAcBedel) || 0;
-          const acBtn = el('button', 'pf-ac-btn', `İpoteği Kaldır (${paraBicim(bedel)})`);
-          acBtn.type = 'button';
-          if (para < bedel) acBtn.disabled = true;
-          acBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (acBtn.disabled) return;
-            veri.ipotekAcCb(m.id);
-          });
-          satir.append(acBtn);
-        }
         liste.append(satir);
       }
     }
@@ -852,14 +842,7 @@ export function oyunUiKur({ OY = [] } = {}) {
           const dot = el('span', 'pf-renk');
           dot.style.setProperty('--m-renk', m.renk || '#d19b54');
           const isim = el('span', 'borc-ad', m.ad || `Kare ${m.kareId}`);
-          if (m.ipotekli) isim.append(el('span', 'pf-etiket ipotek', 'İPOTEKLİ'));
           const islemler = el('div', 'borc-islem');
-          if (!m.ipotekli && (m.ipotekDeger ?? 0) > 0) {
-            const ipoBtn = el('button', 'borc-btn ipotek', `İpotek +${paraBicim(m.ipotekDeger)}`);
-            ipoBtn.type = 'button';
-            ipoBtn.addEventListener('click', () => bitir({ islem: 'ipotek', kareId: m.kareId }));
-            islemler.append(ipoBtn);
-          }
           const satBtn = el('button', 'borc-btn sat', `Sat +${paraBicim(m.satDeger ?? m.satisDeger ?? 0)}`);
           satBtn.type = 'button';
           satBtn.addEventListener('click', () => bitir({ islem: 'sat', kareId: m.kareId }));

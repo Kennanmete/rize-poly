@@ -174,11 +174,22 @@ void main() {
 `;
 
 const resimOnbellek = new Map();
+const resimHazir = new Map(); // Senkron 0ms erisim icin yuklenmis Image nesneleri
 const GECICI_ESLEME = {
   dolmus_ileri: 'baslangica_don',
   firtina_kesinti: 'yagmur_bakim',
   mulk_takas: 'muhtar_izni',
+  insaat_hibesi: 'festival_davet',
+  buyuk_heyelan: 'yagmur_bakim',
+  altin_piyango: 'anzer_bali',
 };
+
+const TUM_KART_DOSYALARI = [
+  'caykur_prim', 'anzer_bali', 'horon_bahsis', 'hamsi_stand',
+  'ovit_sis', 'rize_bezi', 'yagmur_bakim', 'baslangica_don',
+  'havalimani_davet', 'ormana_git', 'festival_davet', 'muhtar_izni',
+  'mihlama_mola', 'kira_kalkani',
+];
 
 function kartResmiYukle(kartId) {
   const gercekId = GECICI_ESLEME[kartId] || kartId || 'caykur_prim';
@@ -193,12 +204,20 @@ function kartResmiYukle(kartId) {
     }
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => resolve(img);
+    img.onload = () => {
+      resimHazir.set(yol, img);
+      if (typeof img.decode === 'function') img.decode().catch(() => {}).finally(() => resolve(img));
+      else resolve(img);
+    };
     img.onerror = () => resolve(null);
     img.src = yol;
   });
   resimOnbellek.set(yol, p);
   return p;
+}
+
+export function sansKartResimleriOnYukle() {
+  for (const id of TUM_KART_DOSYALARI) kartResmiYukle(id);
 }
 
 function satirKir(ctx, metin, maxW) {
@@ -280,7 +299,9 @@ export function kabartmaKartOlustur(kartId, folyo = 'altin', yazi = {}) {
 
   let yokEdildi = false;
   let glDurum = null;
-  let birlesikCanvas = birlesikDokuUret(null, { ...yazi, folyo });
+  const gercekId = GECICI_ESLEME[kartId] || kartId || 'caykur_prim';
+  const oncedenHazir = resimHazir.get(`/doku/kartlar/${gercekId}.jpg`) || null;
+  let birlesikCanvas = birlesikDokuUret(oncedenHazir, { ...yazi, folyo });
   let sonLx = 0;
   let sonLy = 0;
   let sonSweep = 0;

@@ -743,9 +743,27 @@ function drawSideTile(g, veri, idx) {
   const nameCy = NAME_Y + (PRICE_Y - 5 - NAME_Y) / 2;
   drawCenteredText(g, nameLines, W / 2, nameCy, nameSize, 800, '#141c20', Math.round(nameSize * 1.06));
 
-  // ===== BOLGE 3: ALT 76%..100% (BUYUK FIYAT SERIDI) =====
+  // ===== BOLGE 3: ALT 76%..100% (SAHIPSIZDE TEMIZ / SAHIPLIDE CANLI KIRA) =====
+  drawSideBottomBand(g, veri, null);
+}
+function formatRent(tutar) {
+  const n = Math.round(Number(tutar) || 0);
+  if (n <= 0) return '0';
+  if (n >= 1000) {
+    const m = n / 1000;
+    return `${Number.isInteger(m) ? m : +m.toFixed(2)}M`;
+  }
+  return `${n}K`;
+}
+
+function drawSideBottomBand(g, veri, durum = null) {
+  const W = 640, H = 1080, PAD = 10;
+  const IW = W - PAD * 2;
+  const PRICE_Y = 820;
   const botH = H - PAD - PRICE_Y;
   const priceCy = PRICE_Y + botH / 2;
+  const maxTextW = Math.round(W * 0.86);
+  const ribbonColor = veri.renk || '#6a7c85';
 
   if (veri.tur === 'sans') {
     const sansGrad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
@@ -759,7 +777,10 @@ function drawSideTile(g, veri, idx) {
 
     const sSize = fitFontSize(g, ['ŞANS KARTI'], maxTextW, 86, 52, 900);
     drawCenteredText(g, ['ŞANS KARTI'], W / 2, priceCy, sSize, 900, '#1c1829');
-  } else {
+    return;
+  }
+
+  if (veri.tur === 'vergi') {
     const priceGrad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
     priceGrad.addColorStop(0, '#e4ddcc');
     priceGrad.addColorStop(0.85, '#e2dac8');
@@ -772,6 +793,91 @@ function drawSideTile(g, veri, idx) {
       const pSize = fitFontSize(g, [priceText], maxTextW, 114, 64, 900);
       drawCenteredText(g, [priceText], W / 2, priceCy, pSize, 900, '#1a2429');
     }
+    return;
+  }
+
+  const sahipli = Boolean(durum?.sahipli);
+  const ozelBolge = Boolean(durum?.ozelBolge);
+  const festCarpan = Number(durum?.festivalCarpan) > 1 ? Number(durum.festivalCarpan) : 1;
+  const kesinti = Boolean(durum?.kesinti);
+  const sahipRenk = durum?.sahipRenk || ribbonColor;
+  const toplamCarpan = (ozelBolge ? 2 : 1) * festCarpan;
+
+  if (!sahipli) {
+    // Business Tour stili: Sahipsiz karede fiyat YAZMAZ (sadece ozel bolge secildiyse x2 rozeti)
+    const cleanGrad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
+    if (ozelBolge) {
+      cleanGrad.addColorStop(0, '#f3e4bc');
+      cleanGrad.addColorStop(1, '#e1c681');
+    } else {
+      cleanGrad.addColorStop(0, '#e0d9c7');
+      cleanGrad.addColorStop(1, '#d2cab6');
+    }
+    g.fillStyle = cleanGrad;
+    g.fillRect(PAD, PRICE_Y, IW, botH);
+
+    if (ozelBolge) {
+      g.fillStyle = '#c27b1d';
+      g.fillRect(PAD, PRICE_Y, IW, 7);
+      // Sik altin-zumrut x2 rozet hapi
+      const pw = 452, ph = 114;
+      const px = (W - pw) / 2, py = priceCy - ph / 2;
+      g.save();
+      roundRectPath(g, px, py, pw, ph, 26);
+      const pillGrad = g.createLinearGradient(px, py, px, py + ph);
+      pillGrad.addColorStop(0, '#1f5e4b');
+      pillGrad.addColorStop(1, '#143d32');
+      g.fillStyle = pillGrad;
+      g.fill();
+      g.strokeStyle = '#e5b84b';
+      g.lineWidth = 7;
+      g.stroke();
+      g.restore();
+      drawCenteredText(g, ['★ ×2 ŞENLİK'], W / 2, priceCy + 2, 66, 900, '#fff2c4');
+    }
+    return;
+  }
+
+  // Sahipli kare: sahibinin rengiyle vurgulu alt serit + CANLI GUNCEL KIRA!
+  const grad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
+  if (kesinti) {
+    grad.addColorStop(0, '#3a4a54');
+    grad.addColorStop(1, '#26323a');
+  } else if (toplamCarpan > 1) {
+    grad.addColorStop(0, '#f7e5b7');
+    grad.addColorStop(1, '#e8c474');
+  } else {
+    grad.addColorStop(0, mixHex(sahipRenk, '#f2ecdc', 0.72));
+    grad.addColorStop(1, mixHex(sahipRenk, '#dfd5be', 0.62));
+  }
+  g.fillStyle = grad;
+  g.fillRect(PAD, PRICE_Y, IW, botH);
+
+  // Ustte sahip rengi seridi
+  g.fillStyle = kesinti ? '#5d8fa8' : sahipRenk;
+  g.fillRect(PAD, PRICE_Y, IW, 16);
+  g.fillStyle = 'rgba(18, 24, 28, 0.25)';
+  g.fillRect(PAD, PRICE_Y + 16, IW, 4);
+
+  if (kesinti) {
+    drawCenteredText(g, ['⚡ KESİNTİ'], W / 2, priceCy + 8, 76, 900, '#d5ecfa');
+    return;
+  }
+
+  const kiraMetin = formatRent(durum.kira);
+  if (toplamCarpan > 1) {
+    // Ustte kucuk carpan etiketi (x2 / x4 / x6...), altta buyuk guncel kira!
+    const rozetMetin = festCarpan > 1 && ozelBolge
+      ? `★ ×${toplamCarpan} FESTİVAL`
+      : festCarpan > 1
+        ? `★ ×${festCarpan} FESTİVAL`
+        : '★ ×2 ŞENLİK';
+    drawCenteredText(g, [rozetMetin], W / 2, PRICE_Y + 62, 42, 900, '#9c2c1c');
+    const pSize = fitFontSize(g, [kiraMetin], maxTextW, 122, 68, 900);
+    drawCenteredText(g, [kiraMetin], W / 2, PRICE_Y + 162, pSize, 900, '#141c20');
+  } else {
+    const pSize = fitFontSize(g, [kiraMetin], maxTextW, 124, 68, 900);
+    drawCenteredText(g, [kiraMetin], W / 2, priceCy + 8, pSize, 900, '#141c20');
   }
 }
 
@@ -1160,6 +1266,7 @@ export function tahtaKur({ masa, M, plane, ekle }) {
 
   // 3. 32 adet yuksek cozunurluklu, goz yormayan mat Business Tour tarzi kare
   const kareMat = [];
+  const kareKanvas = new Map();
 
   KARELER.forEach((veri, i) => {
     const k = kare(i);
@@ -1183,6 +1290,10 @@ export function tahtaKur({ masa, M, plane, ekle }) {
     const map = makeTex(c);
     const emissiveMap = makeTex(ec);
 
+    if (!k.kose && (veri.tur === 'mulk' || veri.tur === 'gezi')) {
+      kareKanvas.set(i, { c, g, ec, eg: ec.getContext('2d'), map, emissiveMap, veri, sonImza: '' });
+    }
+
     const mat = new THREE.MeshStandardMaterial({
       map,
       emissiveMap,
@@ -1201,6 +1312,35 @@ export function tahtaKur({ masa, M, plane, ekle }) {
       { rx: -PI / 2, ry: k.r * (PI / 2), grup: masa }
     );
   });
+
+  // Sahiplik, kira, ozel bolge (x2) ve cay festivali (x2..x5) degistiginde sadece alt seridi aninda yeniler
+  const kareEtiketGuncelle = (kareId, durum) => {
+    const rec = kareKanvas.get(Number(kareId));
+    if (!rec) return false;
+    const imza = `${durum?.sahipli ? 1 : 0}|${durum?.kira ?? 0}|${durum?.sahipRenk ?? ''}|${durum?.ozelBolge ? 1 : 0}|${durum?.festivalCarpan ?? 1}|${durum?.kesinti ? 1 : 0}`;
+    if (imza === rec.sonImza) return false;
+    rec.sonImza = imza;
+
+    drawSideBottomBand(rec.g, rec.veri, durum);
+
+    // Sadece alt seridi emissive kanvasa yansit (0.2ms, cok hizli!)
+    const y0 = 818, h = rec.c.height - y0;
+    const eg = rec.eg;
+    eg.save();
+    eg.fillStyle = '#000000';
+    eg.fillRect(0, y0, rec.ec.width, h);
+    eg.globalAlpha = 0.92;
+    eg.drawImage(rec.c, 0, y0, rec.c.width, h, 0, y0, rec.ec.width, h);
+    eg.globalCompositeOperation = 'multiply';
+    eg.globalAlpha = 1;
+    eg.fillStyle = '#f2e6cf';
+    eg.fillRect(0, y0, rec.ec.width, h);
+    eg.restore();
+
+    rec.map.needsUpdate = true;
+    rec.emissiveMap.needsUpdate = true;
+    return true;
+  };
 
   // 4. Fare uzerine gelince / secimde ince mat-altin vurgu cercevesi
   const vurguRimMat = new THREE.MeshStandardMaterial({
@@ -1564,5 +1704,5 @@ export function tahtaKur({ masa, M, plane, ekle }) {
     }
   };
 
-  return { kareMat, secimVurgu, varisYak, adimYak, varisGuncelle, varisKapat };
+  return { kareMat, secimVurgu, varisYak, adimYak, varisGuncelle, varisKapat, kareEtiketGuncelle };
 }

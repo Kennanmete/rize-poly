@@ -3,7 +3,7 @@
 
 import { ADIM_SURE, piyonKaresi } from './piyonYon.js';
 import { BASLANGIC_KARE, BASLANGIC_INIS_ODULU, ORMAN_KARE, FESTIVAL_KARE, HAVALIMANI_KARE, SANS_KARTLARI, SEVIYE_ADLARI, paraBicimle } from './oyunMotoru.js';
-import { yapiNokta } from './tahtaVeri.js';
+import { kare, yapiNokta } from './tahtaVeri.js';
 import { sansCarkGoster, sansCarkKapat } from './sansCarkUi.js';
 
 const PI = Math.PI;
@@ -20,6 +20,7 @@ export function oynaticiKur({
   varisYak,
   varisKapat,
   adimYak,
+  kareEtiketGuncelle = null,
   kareHizala,
   piyonNokta,
   kareEkranNokta = null,
@@ -132,19 +133,27 @@ export function oynaticiKur({
       }
     }
 
-    // Tamamlanan renk tekellerini, ipotek ve kesinti durumlarını 3D tahtaya bildir
+    // Tamamlanan renk tekellerini, kesinti durumlarını ve kare altı canlı kira yazılarını 3D tahtaya bildir
     const tekelSet = new Set();
-    const ipotekSet = new Set();
     const kesintiSet = new Set();
     for (const [idStr, m] of Object.entries(motor.mulkler)) {
       const kId = Number(idStr);
-      if (!m || m.sahip === null) continue;
-      if (motor.renkTekeliMi(m.sahip, kId)) tekelSet.add(kId);
-      if (m.ipotekli) ipotekSet.add(kId);
-      if ((m.kesintiTur ?? 0) > 0) kesintiSet.add(kId);
+      const sahipli = Boolean(m && m.sahip !== null);
+      if (sahipli) {
+        if (motor.renkTekeliMi(m.sahip, kId)) tekelSet.add(kId);
+        if ((m.kesintiTur ?? 0) > 0) kesintiSet.add(kId);
+      }
+      kareEtiketGuncelle?.(kId, {
+        sahipli,
+        kira: sahipli ? motor.kiraHesapla(kId) : 0,
+        sahipRenk: sahipli ? OY[m.sahip]?.c : null,
+        ozelBolge: motor.ozelBolgeMi?.(kId) ?? false,
+        festivalCarpan: motor.festival.kare === kId ? motor.festival.carpan : 1,
+        kesinti: sahipli && (m.kesintiTur ?? 0) > 0,
+      });
     }
     bina.tekelGuncelle?.(tekelSet);
-    bina.durumIsaretGuncelle?.(ipotekSet, kesintiSet);
+    bina.durumIsaretGuncelle?.(kesintiSet);
 
     // Festival işaretçisi
     if (motor.festival.kare !== null && motor.festival.kare !== undefined) {
@@ -170,7 +179,8 @@ export function oynaticiKur({
     const tur = motor.turSayisi;
     if (typeof tur === 'number' && tur > 0) {
       const maxTur = motor.maxTur ?? 25;
-      span.textContent = `Tur ${Math.min(tur, maxTur)}/${maxTur}`;
+      const gorunen = Math.min(tur, maxTur);
+      span.textContent = gorunen >= maxTur ? `Son Tur ${gorunen}/${maxTur}` : `Tur ${gorunen}/${maxTur}`;
     }
   }
 
@@ -206,7 +216,17 @@ export function oynaticiKur({
     y.t = 0;
 
     y.sign = Math.sign((y.b.x-y.a.x)-(y.b.z-y.a.z));
-    y.s = 1/ADIM_SURE;
+    // Business Tour akıcılığı + son 3 kare gerilimli yavaşlama!
+    let adimSure;
+    if (y.toplam > 3) {
+      if (y.kalan > 3) adimSure = 0.15;
+      else if (y.kalan === 3) adimSure = 0.27;
+      else if (y.kalan === 2) adimSure = 0.35;
+      else adimSure = 0.45;
+    } else {
+      adimSure = y.kalan === 1 ? 0.35 : 0.22;
+    }
+    y.s = 1 / adimSure;
     p.poz = { ...piyonKaresi(0), at:y.from, sign:y.sign };
   }
 
@@ -240,18 +260,35 @@ export function oynaticiKur({
     });
   }
 
-  // ---------- Parabolik Uçuş / Işınlanma Animasyonu ----------
+  // Saat yönünde geçilen ara köşe karelerini bul (örn. Havalimanı 24 -> Başlangıç 0 -> Orman 8 -> Festival 16 -> Huser 23)
+  function araKoseler(nereden, hedef) {
+    const n = ((nereden % KARE_SAYISI) + KARE_SAYISI) % KARE_SAYISI;
+    const h = ((hedef % KARE_SAYISI) + KARE_SAYISI) % KARE_SAYISI;
+    const fark = (h - n + KARE_SAYISI) % KARE_SAYISI;
+    if (fark <= 0) return [];
+    const koseler = [];
+    for (let s = 1; s < fark; s++) {
+      const idx = (n + s) % KARE_SAYISI;
+      if (idx === 0 || idx === 8 || idx === 16 || idx === 24) {
+        const k = kare(idx);
+        if (k) koseler.push({ id: idx, x: k.x, y: 0.03, z: k.z });
+      }
+    }
+    return koseler;
+  }
 
-  function ucusYurut(oyuncuId, hedefKare, { ucakla = false } = {}) {
+  // ---------- Parabolik / Köşeler Üstünden Uçuş Animasyonu ----------
+
+  function ucusYurut(oyuncuId, hedefKare, { ucakla = false, nereden = null } = {}) {
     return new Promise((resolve) => {
       const p = P[oyuncuId];
       if (!p) {
         resolve();
         return;
       }
-      const eskiAt = p.at;
+      const eskiAt = nereden ?? p.at;
       const basla = p.pos.clone();
-      pufOynat(basla, 1.35);
+      if (!ucakla) pufOynat(basla, 1.35);
 
       p.at = ((hedefKare % KARE_SAYISI) + KARE_SAYISI) % KARE_SAYISI;
       kareHizala(eskiAt, p);
@@ -259,20 +296,29 @@ export function oynaticiKur({
       const bitis = hedefNoktaBul(oyuncuId, p.at).clone();
       p.baseY = bitis.y;
 
+      const koseler = ucakla ? araKoseler(eskiAt, p.at) : [];
+      const ucusSure = ucakla ? 0.88 + koseler.length * 0.28 : 0.62;
 
       if (ucakla) {
-        ozelEfekt?.ucakUcur?.(basla, bitis, ses, { hiz: hizCarpan });
+        ozelEfekt?.ucakUcur?.(basla, bitis, ses, { hiz: hizCarpan, araNoktalar: koseler });
       }
+
+      // Piyon da uçakla aynı köşe rotasından süzülsün (çapraz kesip ayrılmasın!)
+      const rota = [basla.clone()];
+      for (const k of koseler) rota.push({ x: k.x, y: 1.55, z: k.z });
+      rota.push(bitis.clone());
 
       ucus = {
         oyuncuId,
         a: basla,
         b: bitis,
+        rota,
         t: 0,
-        sure: ucakla ? 1.22 : 0.85,
-        zirve: 2.15,
+        sure: ucusSure,
+        zirve: ucakla ? 1.45 : 1.85,
+        ucakla,
         onBitti: () => {
-          pufOynat(p.pos, 1.55);
+          if (!ucakla) pufOynat(p.pos, 1.4);
           kareHizala(p.at);
           varisYak?.(p.at, OY[oyuncuId].c);
           kirTetikle?.(4);
@@ -320,15 +366,15 @@ export function oynaticiKur({
 
     if (o.konum === BASLANGIC_KARE) {
       yerYaz(`${o.ad} Başlangıç'a indi! +${paraBicimle(BASLANGIC_INIS_ODULU)}`);
-      await bekle(650);
+      await bekle(340);
     } else if (o.konum === HAVALIMANI_KARE && durum.oyuncular[oyuncuId].ucakHazir) {
       o.ucakHazir = true;
       hudYenile();
       yerYaz(`${o.ad} Havalimanı'nda! Gelecek tur istediğin yere uçabilirsin!`);
-      await bekle(750);
+      await bekle(380);
     } else if (o.konum === FESTIVAL_KARE && motor.oyuncuMulkleri(oyuncuId).length === 0) {
       yerYaz(`${o.ad} Çay Festivali'nde (henüz mülkü yok).`);
-      await bekle(650);
+      await bekle(340);
     }
   }
 
@@ -377,8 +423,8 @@ export function oynaticiKur({
           if (e.ormanModu && !olaylar.some((x) => (x.tip === 'cikis' || x.tip === 'iflas') && x.oyuncuId === e.oyuncuId)) {
             o.ormanTur = durum.oyuncular[e.oyuncuId].ormanTur;
             tazele();
-            yerYaz(`${o.ad} çift atamadı (${e.d1}+${e.d2}) · ${o.ormanTur} tur kaldı`);
-            await bekle(1050);
+            yerYaz(`${o.ad} aynı çift atamadı (${e.d1}-${e.d2}) · ${o.ormanTur} tur kaldı`);
+            await bekle(520);
             zarTablo.kapat();
           }
           break;
@@ -393,7 +439,7 @@ export function oynaticiKur({
           inen = e.oyuncuId;
           const odul = odulAl(olaylar, i, e.oyuncuId);
           await adimYurut(e.oyuncuId, e.adim, {
-            baslangicBekle: zar ? (zar.ormanModu ? 1.05 : 1.15) : 0,
+            baslangicBekle: zar ? 0.22 : 0,
             geriSay: Boolean(zar),
             gecisOdulu: odul?.sebep === 'gecis' ? odul.tutar : 0,
           });
@@ -421,7 +467,7 @@ export function oynaticiKur({
           }
           hudYenile();
           ses?.ucus?.();
-          await ucusYurut(e.oyuncuId, e.hedef, { ucakla: true });
+          await ucusYurut(e.oyuncuId, e.hedef, { ucakla: true, nereden: e.nereden });
           const odul = odulAl(olaylar, i, e.oyuncuId);
           if (odul) {
             i++;
@@ -500,7 +546,7 @@ export function oynaticiKur({
               // Satış/iflas olayları ardından gelebilir; hepsi işlendikten sonra beklenir
               while (olaylar[i + 1]?.tip === 'satis' || olaylar[i + 1]?.tip === 'iflas') satisUygula(olaylar[++i]);
               tazele();
-              await bekle(780);
+              await bekle(360);
             }
             break;
           }
@@ -523,7 +569,7 @@ export function oynaticiKur({
             } else {
               yerYaz(`${o.ad} ${paraBicimle(-e.tutar)} vergi ödedi.`);
             }
-            await bekle(750);
+            await bekle(360);
           } else if (e.sebep === 'orman') {
             ses?.para?.(false);
             hudYenile();
@@ -588,10 +634,10 @@ export function oynaticiKur({
             });
             if (no !== oturumNo) return;
           }
-          motor.mulkler[kareId] = { sahip: e.oyuncuId, seviye, ipotekli: false, kesintiTur: motor.mulkler[kareId]?.kesintiTur ?? 0 };
+          motor.mulkler[kareId] = { sahip: e.oyuncuId, seviye, kesintiTur: motor.mulkler[kareId]?.kesintiTur ?? 0 };
           o.para = basPara - bedel;
           bina.kur(kareId, e.oyuncuId, seviye, true, islem !== 'al');
-          ui.paraUcur(e.oyuncuId, -bedel);
+          if (bedel > 0) ui.paraUcur(e.oyuncuId, -bedel);
           if (eskiSahip !== null) {
             motor.oyuncuGetir(eskiSahip).para += bedel;
             ui.paraUcur(eskiSahip, bedel);
@@ -602,6 +648,9 @@ export function oynaticiKur({
           if (islem === 'al') {
             yerYaz(`${o.ad} ${kareAd(kareId)} aldı (${etiket})!`);
             ui.gunlukEkle(`${o.ad} · ${kareAd(kareId)} aldı (${etiket})`, renk);
+          } else if (islem === 'hasar') {
+            yerYaz(`⚠️ Heyelan! ${o.ad}'in ${kareAd(kareId)} mülkü → ${etiket} seviyesine düştü!`);
+            ui.gunlukEkle(`⚠️ Heyelan · ${kareAd(kareId)} → ${etiket}`, '#e8604b');
           } else if (islem === 'yukselt') {
             yerYaz(`${o.ad} ${kareAd(kareId)} → ${etiket} yükseltti!`);
             ui.gunlukEkle(`${o.ad} · ${kareAd(kareId)} → ${etiket}!`, renk);
@@ -616,11 +665,12 @@ export function oynaticiKur({
           motor.festival.kare = e.kare;
           motor.festival.carpan = e.carpan;
           bina.festivalAyarla(e.kare, e.carpan);
+          tazele();
           havaiFisek?.at?.(yapiNokta(e.kare), ses);
           kirTetikle?.(4);
           yerYaz(`Çay Festivali: ${kareAd(e.kare)} ×${e.carpan} kira!`);
           ui.gunlukEkle(`${o.ad} · Çay Festivali: ${kareAd(e.kare)} ×${e.carpan}`, '#d19b54');
-          await bekle(650);
+          await bekle(360);
           break;
 
         case 'kesinti': {
@@ -640,7 +690,7 @@ export function oynaticiKur({
           binaSenkronize();
           yerYaz(`⚡ ${o.ad}, ${kareAd(e.kareId)} mülkünde fırtına kesintisi başlattı (${e.sure ?? 2} tur)!`);
           ui.gunlukEkle(`⚡ ${o.ad} · ${kareAd(e.kareId)} kesintide (${e.sure ?? 2} tur)`, '#5d8fa8');
-          await bekle(700);
+          await bekle(360);
           break;
         }
 
@@ -654,7 +704,7 @@ export function oynaticiKur({
           const rakipAd = OY[e.eskiRakip]?.ad ?? 'Rakip';
           yerYaz(`${o.ad} ↔ ${rakipAd}: ${kareAd(e.kendiKareId)} ⇄ ${kareAd(e.rakipKareId)}`);
           ui.gunlukEkle(`${o.ad} ↔ ${rakipAd} · ${kareAd(e.kendiKareId)} ⇄ ${kareAd(e.rakipKareId)}`, renk);
-          await bekle(750);
+          await bekle(380);
           break;
         }
 
@@ -667,7 +717,7 @@ export function oynaticiKur({
           hudYenile();
           yerYaz(`🛡️ ${o.ad} Kira Kalkanı kullandı (%50 indirim): ${paraBicimle(brutKira)} → ${paraBicimle(netKira)}`);
           ui.gunlukEkle(`🛡️ ${o.ad} · Kalkan -${paraBicimle(indirim)} (Net ${paraBicimle(netKira)})`, '#5ea8cc');
-          await bekle(550);
+          await bekle(340);
           break;
         }
 
@@ -683,47 +733,7 @@ export function oynaticiKur({
             yerYaz(`🛡️ ${o.ad} Kira Kalkanı ile %50 indirim kazandı!`);
             ui.gunlukEkle(`🛡️ ${o.ad} · Kira Kalkanı kullanıldı (%50)`, '#5ea8cc');
           }
-          await bekle(650);
-          break;
-        }
-
-        case 'ipotekKaldir': {
-          const m = motor.mulkGetir(e.kareId);
-          if (m) m.ipotekli = false;
-          const bedel = e.bedel ?? 0;
-          if (o && bedel > 0) {
-            o.para -= bedel;
-            ui.paraUcur(e.oyuncuId, -bedel);
-          }
-          ses?.para?.(false);
-          tazele();
-          yerYaz(`${o.ad} ${kareAd(e.kareId)} ipoteğini kaldırdı (-${paraBicimle(bedel)}).`);
-          ui.gunlukEkle(`${o.ad} · ${kareAd(e.kareId)} ipoteği kaldırıldı`, renk);
-          await bekle(360);
-          break;
-        }
-
-        case 'ipotek': {
-          const m = motor.mulkGetir(e.kareId);
-          if (m) m.ipotekli = e.kaldir ? false : true;
-          if (o && e.tutar) {
-            o.para += e.tutar;
-            ui.paraUcur(e.oyuncuId, e.tutar);
-          }
-          ses?.para?.((e.tutar ?? 0) > 0);
-          tazele();
-          yerYaz(
-            e.kaldir
-              ? `${o.ad} ${kareAd(e.kareId)} ipoteğini kaldırdı.`
-              : `${o.ad} ${kareAd(e.kareId)} mülkünü ipotek etti (+${paraBicimle(e.tutar)}).`
-          );
-          ui.gunlukEkle(
-            e.kaldir
-              ? `${o.ad} · ${kareAd(e.kareId)} ipoteği kaldırıldı`
-              : `${o.ad} · ${kareAd(e.kareId)} ipotek (+${paraBicimle(e.tutar)})`,
-            '#8fa5ab'
-          );
-          await bekle(450);
+          await bekle(340);
           break;
         }
 
@@ -733,6 +743,7 @@ export function oynaticiKur({
           const pozitif =
             kart.tur !== 'orman' &&
             kart.tur !== 'bakim' &&
+            kart.tur !== 'heyelan' &&
             !(kart.tur === 'para' && kart.tutar < 0) &&
             !(kart.tur === 'adim' && kart.adim < 0);
 
@@ -743,7 +754,7 @@ export function oynaticiKur({
             oyuncuAd: o.ad,
             oyuncuRenk: renk,
             ses,
-            otoSure: benimMi(e.oyuncuId) ? 5 : 2.2,
+            otoSure: benimMi(e.oyuncuId) ? 3.2 : 1.6,
           });
           if (no !== oturumNo) return;
 
@@ -798,7 +809,8 @@ export function oynaticiKur({
             yerYaz(`${o.ad} Mazeret Kartı ile ormandan çıktı!`);
             ui.gunlukEkle(`${o.ad} · Mazeret Kartı ile ormandan çıktı`, '#5b9454');
           } else if (e.yol === 'cift') {
-            yerYaz(`${o.ad} çift zar (${zar.d1}+${zar.d2}) ile ormandan çıktı!`);
+            ses?.cift?.();
+            yerYaz(`🎉 ${o.ad} çift zar (${zar?.d1}-${zar?.d2}) ile ormandan çıktı!`);
             ui.gunlukEkle(`${o.ad} · Çift zarla ormandan çıktı!`, '#5b9454');
           } else {
             // 'ode' ya da son turda zorunlu ödeme: tutar az önceki para olayında
@@ -821,9 +833,9 @@ export function oynaticiKur({
             }
           } else {
             tazele();
-            if (kartBekle) await bekle(680);
+            if (kartBekle) await bekle(320);
             if (sonCift && e.oyuncuId === sonTur) yerYaz(`${o.ad} çift attı! Ekstra tur!`);
-            await bekle(880);
+            await bekle(260);
             zarTablo.kapat();
           }
           sonCift = false;
@@ -999,14 +1011,28 @@ export function oynaticiKur({
       return true;
     }
 
-    // 3) Parabolik uçuş / ışınlanma
+    // 3) Köşeler üstünden / parabolik uçuş
     if (ucus) {
       const p = P[ucus.oyuncuId];
       ucus.t += (dt * hizCarpan) / ucus.sure;
-      const u = Math.min(1,ucus.t);
+      const u = Math.min(1, ucus.t);
       const e = u * u * (3 - 2 * u);
-      p.pos.lerpVectors(ucus.a, ucus.b, e);
-      p.pos.y = ucus.a.y + (ucus.b.y - ucus.a.y) * e + Math.sin(u * PI) * ucus.zirve;
+      const rota = ucus.rota;
+      if (rota && rota.length > 2) {
+        const seg = e * (rota.length - 1);
+        const idx = Math.min(rota.length - 2, Math.floor(seg));
+        const f = seg - idx;
+        const a = rota[idx];
+        const b = rota[idx + 1];
+        p.pos.set(
+          a.x + (b.x - a.x) * f,
+          a.y + (b.y - a.y) * f + Math.sin(u * PI) * 0.45,
+          a.z + (b.z - a.z) * f,
+        );
+      } else {
+        p.pos.lerpVectors(ucus.a, ucus.b, e);
+        p.pos.y = ucus.a.y + (ucus.b.y - ucus.a.y) * e + Math.sin(u * PI) * ucus.zirve;
+      }
 
       if (u >= 1) {
         p.pos.copy(ucus.b);

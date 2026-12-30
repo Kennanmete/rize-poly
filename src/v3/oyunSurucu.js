@@ -57,7 +57,6 @@ export function surucuOlustur({ motor }) {
 
   function paraOlaylari(oyuncuId, tutar, sebep, sonuc) {
     if (tutar) olay('para', { oyuncuId, tutar, sebep });
-    for (const ip of sonuc?.ipoteklenenler ?? []) olay('ipotek', { oyuncuId, ...ip });
     for (const s of sonuc?.satilanlar ?? []) olay('satis', { oyuncuId, ...s });
     if (sonuc?.iflas) olay('iflas', { oyuncuId, sebep, odenen: Math.abs(tutar || 0) });
   }
@@ -209,12 +208,23 @@ export function surucuOlustur({ motor }) {
       paraOlaylari(oyuncuId, -sonuc.toplamBorc, 'sans', sonuc.paraSonuc);
     } else if (kart.tur === 'kalkan') {
       olay('kalkan', { oyuncuId });
+    } else if (kart.tur === 'hibe') {
+      if (sonuc.kareId !== null && sonuc.kareId !== undefined) {
+        olay('yapi', { oyuncuId, kareId: sonuc.kareId, seviye: sonuc.yeniSeviye, islem: 'yukselt', bedel: 0, eskiSahip: null });
+      } else if (sonuc.yedekNakit > 0) {
+        paraOlaylari(oyuncuId, sonuc.yedekNakit, 'sans', sonuc.paraSonuc);
+      }
+    } else if (kart.tur === 'heyelan') {
+      if (sonuc.kareId !== null && sonuc.kareId !== undefined) {
+        olay('yapi', { oyuncuId, kareId: sonuc.kareId, seviye: sonuc.yeniSeviye, islem: 'hasar', bedel: 0, eskiSahip: null });
+      }
+      if (sonuc.ceza > 0) paraOlaylari(oyuncuId, -sonuc.ceza, 'sans', sonuc.paraSonuc);
     }
     if (zaferKontrol()) return;
 
     if (kart.tur === 'kesinti') {
       const hedefler = Object.entries(motor.mulkler)
-        .filter(([, m]) => m.sahip !== null && m.sahip !== oyuncuId && !m.ipotekli && !(m.kesintiTur > 0))
+        .filter(([, m]) => m.sahip !== null && m.sahip !== oyuncuId && !(m.kesintiTur > 0))
         .map(([idStr]) => Number(idStr));
       if (hedefler.length > 0) {
         return sor(oyuncuId, 'kesinti', ciftGeldi, { hedefler, sure: kart.sure || 2 });
@@ -316,11 +326,7 @@ export function surucuOlustur({ motor }) {
       }
       if (!deger || typeof deger !== 'object') return 'Geçersiz borç işlemi.';
       const { islem, kareId } = deger;
-      if (islem === 'ipotek') {
-        const res = motor.ipotekEt(oyuncuId, kareId);
-        if (!res.basarili) return 'Bu mülk ipotek edilemez.';
-        olay('ipotek', { oyuncuId, kareId, ad: motor.kareGetir(kareId).ad, tutar: res.tutar });
-      } else if (islem === 'sat') {
+      if (islem === 'sat') {
         const res = motor.mulkSat(oyuncuId, kareId);
         if (!res.basarili) return 'Bu mülk satılamaz.';
         olay('satis', { oyuncuId, kareId, ad: motor.kareGetir(kareId).ad, deger: res.deger });
@@ -403,20 +409,6 @@ export function surucuOlustur({ motor }) {
   const red = (hata) => ({ tamam: false, olaylar: [], hata });
 
   function komut(oyuncuId, istek) {
-    if (istek?.tip === 'ipotekKaldir') {
-      if (!bekleyen || bekleyen.oyuncuId !== oyuncuId) return red('Sıra sende değil.');
-      if (istek.no !== undefined && istek.no !== bekleyen.no) return red('Bu kararın süresi geçti.');
-      if (bekleyen.tip === 'borc') return red('Önce borç ödemesini tamamla.');
-      const kareId = istek.kareId ?? istek.deger;
-      const res = motor.ipotekKaldir(oyuncuId, kareId);
-      if (!res.basarili) return red('İpotek kaldırılamıyor.');
-      olay('ipotekKaldir', { oyuncuId, kareId, bedel: res.bedel });
-      if (bekleyen && (bekleyen.tip === 'satinAl' || bekleyen.tip === 'yukselt')) {
-        bekleyen.secenekler = motor.yukseltmeSecenekleri(oyuncuId, bekleyen.kareId);
-      }
-      zaferKontrol();
-      return { tamam: true, olaylar: bosalt(), hata: null };
-    }
     const { no, tip, deger, guc } = istek ?? {};
     if (!bekleyen || no !== bekleyen.no || tip !== bekleyen.tip) return red('Bu kararın süresi geçti.');
     if (oyuncuId !== bekleyen.oyuncuId) return red('Sıra sende değil.');

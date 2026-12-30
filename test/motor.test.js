@@ -7,10 +7,10 @@ import {
   GECIS_ODULU,
   BASLANGIC_INIS_ODULU,
   TEKEL_CARPAN,
+  OZEL_BOLGE_CARPAN,
+  OZEL_BOLGE_ADET,
   DEVRALMA_CARPAN,
   SATIS_ORANI,
-  IPOTEK_ORANI,
-  IPOTEK_ACMA_ORANI,
   MAX_TUR,
   SANS_KARTLARI,
 } from '../src/v3/oyunMotoru.js';
@@ -58,56 +58,60 @@ test('zar verilen rastgelelikten gelir', () => {
   assert.deepEqual(yeniMotor({ rastgele: () => 0 }).zarAt(), { d1: 1, d2: 1, toplam: 2, cift: true });
 });
 
-test('şans destesi verilen rastgelelikle karılır', () => {
-  let cagri = 0;
-  const m = yeniMotor({ rastgele: () => { cagri++; return 0; } });
-  assert.equal(cagri, SANS_KARTLARI.length - 1);
-  cagri = 0; m.sifirla();
-  assert.equal(cagri, SANS_KARTLARI.length - 1);
-  assert.equal(m.sansCek(0).id, yeniMotor({ rastgele: () => 0 }).sansCek(0).id);
+test('şans kartı ağırlıklı nadirlik havuzundan deterministik çekilir ve 3 özel bölge seçilir', () => {
+  const m1 = yeniMotor({ rastgele: () => 0 });
+  const m2 = yeniMotor({ rastgele: () => 0 });
+  assert.equal(m1.ozelBolgeler.length, OZEL_BOLGE_ADET);
+  assert.deepEqual(m1.ozelBolgeler, m2.ozelBolgeler);
+  assert.equal(m1.sansCek(0).id, m2.sansCek(0).id);
+  // %99+ eşiğinde ultra nadir kartlar çekilebilir
+  const mNadir = yeniMotor({ rastgele: () => 0.995 });
+  assert.equal(mNadir.sansCek(0).id, 'altin_piyango');
+  const mFelaket = yeniMotor({ rastgele: () => 0.98 });
+  assert.equal(mFelaket.sansCek(0).id, 'buyuk_heyelan');
 });
 
-test('ekonomi sabitleri ve festival tavanı 5x', () => {
+test('ekonomi sabitleri, özel bölge x2 + çay festivali çarpanı ve 5x tavanı', () => {
   assert.equal(BASLANGIC_PARA, 2000);
   assert.equal(GECIS_ODULU, 300);
   assert.equal(BASLANGIC_INIS_ODULU, 400);
   assert.equal(TEKEL_CARPAN, 2.0);
+  assert.equal(OZEL_BOLGE_CARPAN, 2.0);
   assert.equal(DEVRALMA_CARPAN, 2.0);
   assert.equal(SATIS_ORANI, 0.70);
-  assert.equal(IPOTEK_ORANI, 0.50);
-  assert.equal(IPOTEK_ACMA_ORANI, 0.55);
   assert.equal(MAX_TUR, 25);
 
   const baslangicKart = SANS_KARTLARI.find(k => k.id === 'baslangica_don');
   assert.ok(baslangicKart.metin.includes('400K'));
 
   const m = yeniMotor();
-  m.satinAl(0, 1, 0);
+  const d = m.durumAl();
+  d.ozelBolgeler = [1]; // Derepazarı özel bölge (x2)
+  m.durumYukle(d);
+  m.satinAl(0, 1, 2); // 2 Ev
+  const ozelKira = m.kiraHesapla(1);
+  // Festival x2 üstüne gelince kira tam 2 katına çıkmalı!
   assert.equal(m.festivalKur(1, 0).carpan, 2);
+  assert.equal(m.kiraHesapla(1), ozelKira * 2);
   assert.equal(m.festivalKur(1, 0).carpan, 3);
   assert.equal(m.festivalKur(1, 0).carpan, 4);
   assert.equal(m.festivalKur(1, 0).carpan, 5);
   assert.equal(m.festivalKur(1, 0).carpan, 5);
 });
 
-test('kenar tekeli anında zafer verir ve ipotekli mülk sayılmaz', () => {
+test('kenar tekeli anında zafer verir', () => {
   const m = yeniMotor();
   assert.deepEqual(m.kenarGruplari[3], [25, 26, 27, 29, 31]);
 
   // 3. kenardaki tüm mülkleri ver (sonuncusu hariç)
   for (const id of [25, 26, 27, 29]) {
-    m.mulkler[id] = { sahip: 0, seviye: 0, ipotekli: false, kesintiTur: 0 };
+    m.mulkler[id] = { sahip: 0, seviye: 0, kesintiTur: 0 };
   }
   assert.deepEqual(m.oyuncuKenarTekelleri(0), []);
   assert.equal(m.kazananKontrol(), null);
 
-  // Son kareyi ipotekli olarak verirsek sayılmaz
-  m.mulkler[31] = { sahip: 0, seviye: 0, ipotekli: true, kesintiTur: 0 };
-  assert.deepEqual(m.oyuncuKenarTekelleri(0), []);
-  assert.equal(m.kazananKontrol(), null);
-
-  // İpoteği kaldırınca Kenar Tekeli zaferi tetiklenir
-  const res = m.ipotekKaldir(0, 31);
+  // Son kareyi alınca Kenar Tekeli zaferi tetiklenir
+  const res = m.satinAl(0, 31, 0);
   assert.equal(res.basarili, true);
   assert.deepEqual(m.oyuncuKenarTekelleri(0), [3]);
   assert.deepEqual(res.kazanan, { id: 0, sebep: 'Kenar Tekeli!' });
@@ -123,30 +127,20 @@ test('tur limiti aşılınca en yüksek varlıklı oyuncu Sermaye Zaferi kazanı
   assert.deepEqual(m.kazananKontrol(), { id: 1, sebep: 'Sermaye Zaferi!' });
 });
 
-test('ipotek, ipotek kaldırma ve mülk satışı kuralları', () => {
+test('mülk satışı %70 değer verir ve tekeli bozar (ipotek yok)', () => {
   const m = yeniMotor();
   m.satinAl(0, 1, 0); // 60 BİN
   m.satinAl(0, 2, 0); // 60 BİN
   m.satinAl(0, 3, 0); // 80 BİN -> renk tekeli!
   assert.equal(m.renkTekeliMi(0, 1), true);
-  assert.equal(m.ipotekDegeri(1), 30);
-  assert.equal(m.ipotekAcmaBedeli(1), 33);
 
   const oncePara = m.oyuncular[0].para;
-  const ip = m.ipotekEt(0, 1);
-  assert.equal(ip.basarili, true);
-  assert.equal(ip.tutar, 30);
-  assert.equal(m.oyuncular[0].para, oncePara + 30);
-  assert.equal(m.kiraHesapla(1), 0);
-  assert.equal(m.renkTekeliMi(0, 2), false); // ipotekli parça tekeli bozar
-  assert.deepEqual(m.yukseltmeSecenekleri(0, 1), []); // ipotekli yükseltilemez
-
-  // İpotekli mülk satışı %25 değer verir
   const sat = m.mulkSat(0, 1);
   assert.equal(sat.basarili, true);
-  assert.equal(sat.deger, 15);
+  assert.equal(sat.deger, 42);
+  assert.equal(m.oyuncular[0].para, oncePara + 42);
   assert.equal(m.mulkler[1].sahip, null);
-  assert.equal(m.mulkler[1].ipotekli, false);
+  assert.equal(m.renkTekeliMi(0, 2), false);
 });
 
 test('elektrik kesintisi, tapu takası ve kira kalkanı motor kuralları', () => {
@@ -199,16 +193,14 @@ test('bot yeni karar tiplerini (kesinti, takas, borc, kenar tekeli) doğru çöz
   // Takas: kendi en ucuzunu (1) rakibin en yüksek kiralısıyla (31) takas eder
   assert.deepEqual(m.botKararVer({ tip: 'takas', oyuncuId: 0 }), { takas: true, kendiKareId: 1, rakipKareId: 31 });
 
-  // Borç: önce ipoteksiz en ucuz mülkü ipotek eder
-  assert.deepEqual(m.botKararVer({ tip: 'borc', oyuncuId: 0 }), { islem: 'ipotek', kareId: 1 });
-  m.ipotekEt(0, 1);
+  // Borç: en ucuz tekel-dışı mülkü satar
   assert.deepEqual(m.botKararVer({ tip: 'borc', oyuncuId: 0 }), { islem: 'sat', kareId: 1 });
 
   // Havalimanı: kenar tekelini tamamlayacak son kareye uçar
   for (const id of [25, 26, 27, 29]) {
-    m.mulkler[id] = { sahip: 0, seviye: 0, ipotekli: false, kesintiTur: 0 };
+    m.mulkler[id] = { sahip: 0, seviye: 0, kesintiTur: 0 };
   }
-  m.mulkler[31] = { sahip: null, seviye: 0, ipotekli: false, kesintiTur: 0 };
+  m.mulkler[31] = { sahip: null, seviye: 0, kesintiTur: 0 };
   assert.deepEqual(m.botKararVer({ tip: 'havalimani', oyuncuId: 0 }), { hedefKare: 31 });
 });
 
@@ -260,14 +252,4 @@ test('P0-04: borcSecenekleri satDeger alanı gerçek mulkSat gelirine eşittir',
   const satRes = m.mulkSat(0, 1);
   assert.equal(satRes.deger, normal.satDeger);
   assert.equal(m.oyuncular[0].para - bakiyeOnce, normal.satDeger);
-
-  // İpotekli mülk satışı
-  m.satinAl(0, 2, 0); // İyidere arsa: 60 -> ipotek +30, ipotekli satış +15
-  m.ipotekEt(0, 2);
-  const ipotekli = m.borcSecenekleri(0).find((x) => x.kareId === 2);
-  assert.equal(ipotekli.satDeger, 15);
-  const bakiyeOnce2 = m.oyuncular[0].para;
-  const satRes2 = m.mulkSat(0, 2);
-  assert.equal(satRes2.deger, ipotekli.satDeger);
-  assert.equal(m.oyuncular[0].para - bakiyeOnce2, ipotekli.satDeger);
 });

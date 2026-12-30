@@ -4,8 +4,8 @@ const PI = Math.PI;
 const TAU = PI * 2;
 
 // Zamanlama sabitleri (saniye)
-const OLUS_SURE = 0.58;
-const COZUL_SURE = 0.48;
+const OLUS_SURE = 0.28;
+const COZUL_SURE = 0.24;
 const PARCA_SAYI = 40;
 
 // 3D tablet boyutlari ve dinamik doku cozunurlugu

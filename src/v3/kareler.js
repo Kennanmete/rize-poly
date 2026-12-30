@@ -6,7 +6,7 @@ export const KARELER = [
   { id: 1, ad: 'DEREPAZARI', fiyat: '60K', renk: '#2f968e', arsa: '#3d706c', tur: 'mulk', ikon: '' },
   { id: 2, ad: 'İYİDERE', fiyat: '60K', renk: '#2f968e', arsa: '#3d706c', tur: 'mulk', ikon: '' },
   { id: 3, ad: 'KALKANDERE', fiyat: '80K', renk: '#2f968e', arsa: '#3d706c', tur: 'mulk', ikon: '' },
-  { id: 4, ad: 'RİZE LİMANI', fiyat: '100K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'liman' },
+  { id: 4, ad: 'RİZE LİMANI', fiyat: '200K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'liman' },
   { id: 5, ad: 'GÜNEYSU', fiyat: '100K', renk: '#c98e30', arsa: '#7c653b', tur: 'mulk', ikon: '' },
   { id: 6, ad: 'ÇAYELİ', fiyat: '120K', renk: '#c98e30', arsa: '#7c653b', tur: 'mulk', ikon: '' },
   { id: 7, ad: 'PAZAR', fiyat: '120K', renk: '#c98e30', arsa: '#7c653b', tur: 'mulk', ikon: '' },
@@ -22,7 +22,7 @@ export const KARELER = [
 
   { id: 16, ad: 'ÇAY FESTİVALİ', fiyat: '', renk: '#c45643', arsa: '#4a302d', tur: 'kose', ikon: 'festival' },
   { id: 17, ad: 'FIRTINA', fiyat: '220K', renk: '#b05689', arsa: '#6e455d', tur: 'mulk', ikon: '' },
-  { id: 18, ad: 'PALOVİT', fiyat: '240K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'selale' },
+  { id: 18, ad: 'PALOVİT', fiyat: '200K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'selale' },
   { id: 19, ad: 'GİTO', fiyat: '240K', renk: '#b05689', arsa: '#6e455d', tur: 'mulk', ikon: '' },
   { id: 20, ad: 'ŞANS', fiyat: '', renk: '#886bb5', arsa: '#453e59', tur: 'sans', ikon: 'sans' },
   { id: 21, ad: 'ELEVİT', fiyat: '260K', renk: '#cc6d35', arsa: '#7c5136', tur: 'mulk', ikon: '' },
@@ -30,7 +30,7 @@ export const KARELER = [
   { id: 23, ad: 'HUSER', fiyat: '280K', renk: '#cc6d35', arsa: '#7c5136', tur: 'mulk', ikon: '' },
 
   { id: 24, ad: 'HAVALİMANI', fiyat: '', renk: '#4e8bb5', arsa: '#2c4659', tur: 'kose', ikon: 'havalimani' },
-  { id: 25, ad: 'AYDER', fiyat: '300K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'yayla' },
+  { id: 25, ad: 'AYDER', fiyat: '200K', renk: '#3d80b8', arsa: '#395a73', tur: 'gezi', ikon: 'yayla' },
   { id: 26, ad: 'ANZER', fiyat: '320K', renk: '#c7a438', arsa: '#786939', tur: 'mulk', ikon: '' },
   { id: 27, ad: 'OVİT', fiyat: '320K', renk: '#c7a438', arsa: '#786939', tur: 'mulk', ikon: '' },
   { id: 28, ad: 'ŞANS', fiyat: '', renk: '#886bb5', arsa: '#453e59', tur: 'sans', ikon: 'sans' },

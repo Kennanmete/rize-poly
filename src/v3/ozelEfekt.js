@@ -635,8 +635,8 @@ export function ozelEfektKur({ masa, zarFx }) {
     coz?.();
   }
 
-  // ---------- Havalimanı 3D Uçak Uçuşu ----------
-  async function ucakUcur(basPos, bitPos, ses, { hiz = 1 } = {}) {
+  // ---------- Havalimanı 3D Uçak Uçuşu (köşeler üstünden saat yönünde temiz uçuş) ----------
+  async function ucakUcur(basPos, bitPos, ses, { hiz = 1, araNoktalar = [] } = {}) {
     if (!basPos || !bitPos) return;
     if (!ucakHazir) await yukleme;
     if (!ucakHazir) return;
@@ -646,36 +646,53 @@ export function ozelEfektKur({ masa, zarFx }) {
     const basY = basPos.y ?? 0.03;
     const bitY = bitPos.y ?? 0.03;
 
-    const p0 = new THREE.Vector3(basPos.x, basY + 0.24, basPos.z);
-    // Rize-Artvin Havalimanı çay bardağı kulesinin dışından saat yönünün tersine yükseliş turu
-    const p1 = new THREE.Vector3(basPos.x + 1.4, 1.4, basPos.z - 0.6);
-    const p2 = new THREE.Vector3(basPos.x + 0.5, 2.5, basPos.z - 2.0);
-    const p3 = new THREE.Vector3(basPos.x - 1.5, 3.1, basPos.z - 0.9);
-    // Faz 1 bitişi: hedef karenin hemen üstünden (bitY + 0.22) tam hızla alçak geçiş
-    const p5 = new THREE.Vector3(bitPos.x, bitY + 0.22, bitPos.z);
+    const pBas = new THREE.Vector3(basPos.x, basY + 0.30, basPos.z);
+    const pBit = new THREE.Vector3(bitPos.x, bitY + 0.24, bitPos.z);
 
-    // Tahta ortasından hedef kareye doğru süzülüş noktası
-    const dx = p5.x - p3.x;
-    const dz = p5.z - p3.z;
-    const mesafe = Math.hypot(dx, dz);
-    const perpX = mesafe > 0.01 ? -dz / mesafe : 0;
-    const perpZ = mesafe > 0.01 ? dx / mesafe : 0;
-    const yanKavis = Math.min(0.85, mesafe * 0.08);
-    const p4 = new THREE.Vector3(
-      p3.x + dx * 0.52 + perpX * yanKavis,
-      2.35,
-      p3.z + dz * 0.52 + perpZ * yanKavis,
-    );
+    // Kalkışta hafif yükseliş + ara köşelerin üstünden saat yönünde süzülüş + hedefe alçak geçiş
+    const noktalar = [pBas];
+    if (Array.isArray(araNoktalar) && araNoktalar.length > 0) {
+      const ilk = araNoktalar[0];
+      noktalar.push(new THREE.Vector3(
+        pBas.x + (ilk.x - pBas.x) * 0.32,
+        1.75,
+        pBas.z + (ilk.z - pBas.z) * 0.32,
+      ));
+      for (let i = 0; i < araNoktalar.length; i++) {
+        const a = araNoktalar[i];
+        noktalar.push(new THREE.Vector3(a.x, 2.25 + (i % 2) * 0.2, a.z));
+      }
+      const son = araNoktalar[araNoktalar.length - 1];
+      noktalar.push(new THREE.Vector3(
+        son.x + (pBit.x - son.x) * 0.68,
+        1.55,
+        son.z + (pBit.z - son.z) * 0.68,
+      ));
+    } else {
+      const dx = pBit.x - pBas.x;
+      const dz = pBit.z - pBas.z;
+      const mesafe = Math.hypot(dx, dz);
+      const perpX = mesafe > 0.01 ? -dz / mesafe : 0;
+      const perpZ = mesafe > 0.01 ? dx / mesafe : 0;
+      const yanKavis = Math.min(0.95, mesafe * 0.14);
+      noktalar.push(new THREE.Vector3(
+        pBas.x + dx * 0.45 + perpX * yanKavis,
+        2.15,
+        pBas.z + dz * 0.45 + perpZ * yanKavis,
+      ));
+    }
+    noktalar.push(pBit);
 
-    const egri = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, p5], false, 'centripetal', 0.5);
+    const egri = new THREE.CatmullRomCurve3(noktalar, false, 'centripetal', 0.5);
+    const bazSure = 0.88 + (Array.isArray(araNoktalar) ? araNoktalar.length * 0.28 : 0);
 
     return new Promise((coz) => {
       ucakAktif = {
         egri,
         t: 0,
-        sureUcus: 1.22 / hizCarpan,
-        sureFinal: 0.56 / hizCarpan,
-        sureIzSon: 0.2 / hizCarpan,
+        sureUcus: bazSure / hizCarpan,
+        sureFinal: 0.42 / hizCarpan,
+        sureIzSon: 0.05 / hizCarpan,
         faz: 1,
         izSayac: 0,
         sonRoll: 0,
@@ -696,25 +713,15 @@ export function ozelEfektKur({ masa, zarFx }) {
       ucakGolgeAyarla(true);
       ucakDerinlikYazmaAyarla(true);
       ucakKoku.visible = true;
-      govdeAkis.visible = true;
-      kanatAkis.visible = true;
+      // Arkadaki ekstra koni ve 3 şerit izi kapalı tutulur (temiz, sade uçak)
+      govdeAkis.visible = false;
+      kanatAkis.visible = false;
       temasHalkasi.visible = false;
       temasHalkasi.position.set(bitPos.x, bitY + 0.045, bitPos.z);
 
       ucakPozla(ucakAktif, 0, _anaYon);
-      izYanHesapla(_anaYon, _izYan);
-
-      yerelNoktaMasaUzayi(solKanatYerel, _solDunya);
-      yerelNoktaMasaUzayi(sagKanatYerel, _sagDunya);
-      yerelNoktaMasaUzayi(kuyrukYerel, _kuyrukDunya);
-
-      const basOlcek = ucakKoku.scale.x;
-      izSeridiSifirla(solIz, _solDunya, _izYan, basOlcek);
-      izSeridiSifirla(sagIz, _sagDunya, _izYan, basOlcek);
-      izSeridiSifirla(jetIz, _kuyrukDunya, _izYan, basOlcek);
-
       for (let i = 0; i < tumIzler.length; i++) {
-        tumIzler[i].mesh.visible = true;
+        tumIzler[i].mesh.visible = false;
         tumIzler[i].mat.uniforms.uOpak.value = 0;
       }
     });
@@ -736,33 +743,13 @@ export function ozelEfektKur({ masa, zarFx }) {
       const u = Math.min(1, st.t / st.sureUcus);
       ucakPozla(st, u, _anaYon);
 
-      // Seyir ve alçak geçişte belirgin motion-blur ve aerodinamik hava akımı
-      const hiz = smoothstep(0.05, 0.24, u) * (1 - 0.14 * smoothstep(0.88, 1.0, u));
+      // Seyir ve alçak geçişte hafif hareket bulanıklığı (arkada ekstra iz/top yok)
+      const hiz = smoothstep(0.08, 0.28, u) * (1 - 0.14 * smoothstep(0.88, 1.0, u)) * 0.45;
       ucakUniforms.uHiz.value = hiz;
       ucakUniforms.uSol.value = 0;
 
-      // Sürekli 3D kanat ucu yoğunlaşma izleri ve merkez jet akımı
-      st.izSayac += adimDt;
-      const kaydir = st.izSayac >= IZ_ADIM_SURE;
-      if (kaydir) st.izSayac %= IZ_ADIM_SURE;
-
-      izYanHesapla(_anaYon, _izYan);
-      yerelNoktaMasaUzayi(solKanatYerel, _solDunya);
-      yerelNoktaMasaUzayi(sagKanatYerel, _sagDunya);
-      yerelNoktaMasaUzayi(kuyrukYerel, _kuyrukDunya);
-
-      const olcek = ucakKoku.scale.x;
-      izSeridiIlerlet(solIz, _solDunya, _izYan, olcek, kaydir);
-      izSeridiIlerlet(sagIz, _sagDunya, _izYan, olcek, kaydir);
-      izSeridiIlerlet(jetIz, _kuyrukDunya, _izYan, olcek, kaydir);
-
-      const izZarf = smoothstep(0.04, 0.2, u);
-      for (let i = 0; i < tumIzler.length; i++) {
-        tumIzler[i].mat.uniforms.uOpak.value = tumIzler[i].tabanOpak * izZarf;
-      }
-
       if (u >= 1) {
-        // Faz 2'ye geçiş: Touch-and-Go temas halkası + tirbuşon yükseliş
+        // Faz 2'ye geçiş: Touch-and-Go temas halkası + zarif yükseliş (ekstra puf topları yok)
         st.faz = 2;
         st.faz2BasPos.copy(ucakKoku.position);
         st.faz2BasRoll = st.sonRoll;
@@ -774,24 +761,6 @@ export function ozelEfektKur({ masa, zarFx }) {
           st.faz2Yatay.set(0, 0, 1);
         }
         st.faz2Sag.set(-st.faz2Yatay.z, 0, st.faz2Yatay.x);
-
-        // Temas anında hedef kare etrafında yumuşak sıcak hava pufları
-        for (let k = 0; k < 4; k++) {
-          const aci = (k / 4) * PI * 2 + 0.4;
-          const yaricap = 0.22;
-          const pufVeri = {
-            x: st.bitX + Math.cos(aci) * yaricap,
-            y: st.bitY + 0.1,
-            z: st.bitZ + Math.sin(aci) * yaricap,
-            boyut: 0.42,
-            hiz: 1.35,
-          };
-          if (typeof zarFx?.puf === 'function') {
-            zarFx.puf(pufVeri);
-          } else {
-            zarFx?.pikselFx?.oyna?.('puf', pufVeri);
-          }
-        }
 
         ucakGolgeAyarla(false);
       }
@@ -845,26 +814,6 @@ export function ozelEfektKur({ masa, zarFx }) {
       ucakUniforms.uHiz.value = (0.76 - 0.45 * p) * (1 - sol);
       if (sol > 0.08) {
         ucakDerinlikYazmaAyarla(false);
-      }
-
-      // Yükseliş boyunca parlak kanat ve jet izlerini beslemeye devam et
-      st.izSayac += adimDt;
-      const kaydir = st.izSayac >= IZ_ADIM_SURE;
-      if (kaydir) st.izSayac %= IZ_ADIM_SURE;
-
-      izYanHesapla(_yon, _izYan);
-      yerelNoktaMasaUzayi(solKanatYerel, _solDunya);
-      yerelNoktaMasaUzayi(sagKanatYerel, _sagDunya);
-      yerelNoktaMasaUzayi(kuyrukYerel, _kuyrukDunya);
-
-      const izOlcek = Math.max(0.24, olcek);
-      izSeridiIlerlet(solIz, _solDunya, _izYan, izOlcek, kaydir);
-      izSeridiIlerlet(sagIz, _sagDunya, _izYan, izOlcek, kaydir);
-      izSeridiIlerlet(jetIz, _kuyrukDunya, _izYan, izOlcek, kaydir);
-
-      const izOpakCarpan = 1 - 0.25 * smoothstep(0.65, 1.0, p);
-      for (let i = 0; i < tumIzler.length; i++) {
-        tumIzler[i].mat.uniforms.uOpak.value = tumIzler[i].tabanOpak * izOpakCarpan;
       }
 
       return true;

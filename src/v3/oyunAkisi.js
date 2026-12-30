@@ -17,6 +17,7 @@ export function oyunAkisiKur({
   varisYak,
   varisKapat,
   adimYak,
+  kareEtiketGuncelle = null,
   kareHizala,
   piyonNokta,
   kareEkranNokta,
@@ -58,7 +59,7 @@ export function oyunAkisiKur({
       const gorunenTur = Math.min(tur, maxTur);
       const turSpan = document.createElement('span');
       turSpan.className = 'yer-tur';
-      turSpan.textContent = `Tur ${gorunenTur}/${maxTur}`;
+      turSpan.textContent = gorunenTur >= maxTur ? `Son Tur ${gorunenTur}/${maxTur}` : `Tur ${gorunenTur}/${maxTur}`;
       el.replaceChildren(document.createTextNode(metin), turSpan);
     } else {
       el.textContent = metin;
@@ -73,7 +74,7 @@ export function oyunAkisiKur({
   }
 
   const oynatici = oynaticiKur({
-    motor, ui, OY, KARELER, P, bina, zarFx, zarTablo, varisYak, varisKapat, adimYak,
+    motor, ui, OY, KARELER, P, bina, zarFx, zarTablo, varisYak, varisKapat, adimYak, kareEtiketGuncelle,
     kareHizala, piyonNokta, kareEkranNokta: kareFiyatEkranNokta || kareEkranNokta, tumu, odakla, kirTetikle, ses, havaiFisek, ozelEfekt, kiraZemin, yerYaz, zarButonAyarla,
     benimMi: (id) => baglanti.benimMi(id),
     yerelKoltuk: baglanti.yerelKoltuk,
@@ -280,7 +281,6 @@ export function oyunAkisiKur({
       .map((kId) => {
         const k = KARELER[kId] || {};
         const m = motor.mulkGetir(kId) || { seviye: 0 };
-        const ipotekli = Boolean(m.ipotekli);
         return {
           id: kId,
           ad: kareAd(kId),
@@ -289,28 +289,12 @@ export function oyunAkisiKur({
           seviyeAd: k.tur === 'gezi' ? 'Gezi' : SEVIYE_ADLARI[m.seviye] ?? 'Arsa',
           kira: motor.kiraHesapla(kId),
           tekel: motor.renkTekeliMi(oyuncuId, kId),
+          ozelBolge: motor.ozelBolgeMi?.(kId) ?? false,
           festivalCarpan: motor.festival.kare === kId ? motor.festival.carpan : 1,
-          ipotekli,
           kesintiTur: m.kesintiTur ?? 0,
-          ipotekAcBedel: ipotekli ? (motor.ipotekAcmaBedeli?.(kId) ?? 0) : 0,
         };
       })
       .sort((a, b) => b.kira - a.kira);
-
-    const ipotekAcabilir =
-      !o.iflas &&
-      sirada === 0 &&
-      bekleyen !== null &&
-      bekleyen.oyuncuId === oyuncuId &&
-      bekleyen.tip !== 'borc' &&
-      baglanti.benimMi(oyuncuId);
-
-    const ipotekAcCb = ipotekAcabilir
-      ? (kareId) => {
-          ui.portfoyKapat();
-          gonder({ no: bekleyen.no, tip: 'ipotekKaldir', kareId });
-        }
-      : null;
 
     return {
       ad: o.ad,
@@ -320,7 +304,6 @@ export function oyunAkisiKur({
       varlik: motor.oyuncuVarlik(oyuncuId),
       tekeller: motor.oyuncuRenkTekelleri(oyuncuId),
       mulkler,
-      ipotekAcCb,
     };
   }
 

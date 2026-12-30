@@ -36,23 +36,30 @@ function curlRuzgar(x, y, t) {
 }
 
 const KART_META = {
-  caykur_prim:      { ikonTur: 'yaprak',   folyo: 'altin',   yildiz: '★★★' },
-  anzer_bali:       { ikonTur: 'para',     folyo: 'altin',   yildiz: '★★★' },
-  horon_bahsis:     { ikonTur: 'yildiz',   folyo: 'holo',    yildiz: '★★' },
-  hamsi_stand:      { ikonTur: 'para',     folyo: 'holo',    yildiz: '★★' },
+  // ★ Yaygın (~%60)
+  caykur_prim:      { ikonTur: 'yaprak',   folyo: 'altin',   yildiz: '★' },
+  anzer_bali:       { ikonTur: 'para',     folyo: 'altin',   yildiz: '★' },
+  hamsi_stand:      { ikonTur: 'para',     folyo: 'holo',    yildiz: '★' },
   ovit_sis:         { ikonTur: 'cam',      folyo: 'kiremit', yildiz: '★' },
   rize_bezi:        { ikonTur: 'belge',    folyo: 'kiremit', yildiz: '★' },
-  yagmur_bakim:     { ikonTur: 'yildirim', folyo: 'kiremit', yildiz: '★' },
-  baslangica_don:   { ikonTur: 'pusula',   folyo: 'altin',   yildiz: '★★★' },
-  havalimani_davet: { ikonTur: 'ucak',     folyo: 'holo',    yildiz: '★★★' },
-  ormana_git:       { ikonTur: 'cam',      folyo: 'kiremit', yildiz: '★' },
-  festival_davet:   { ikonTur: 'yildiz',   folyo: 'altin',   yildiz: '★★★' },
-  muhtar_izni:      { ikonTur: 'belge',    folyo: 'altin',   yildiz: '★★★' },
-  dolmus_ileri:     { ikonTur: 'pusula',   folyo: 'holo',    yildiz: '★★' },
-  mihlama_mola:     { ikonTur: 'yaprak',   folyo: 'holo',    yildiz: '★★' },
+  dolmus_ileri:     { ikonTur: 'pusula',   folyo: 'holo',    yildiz: '★' },
+  mihlama_mola:     { ikonTur: 'yaprak',   folyo: 'kiremit', yildiz: '★' },
+  // ★★ Nadir (~%27)
+  horon_bahsis:     { ikonTur: 'yildiz',   folyo: 'holo',    yildiz: '★★' },
   firtina_kesinti:  { ikonTur: 'yildirim', folyo: 'holo',    yildiz: '★★' },
+  havalimani_davet: { ikonTur: 'ucak',     folyo: 'holo',    yildiz: '★★' },
+  festival_davet:   { ikonTur: 'yildiz',   folyo: 'altin',   yildiz: '★★' },
+  baslangica_don:   { ikonTur: 'pusula',   folyo: 'altin',   yildiz: '★★' },
+  muhtar_izni:      { ikonTur: 'belge',    folyo: 'altin',   yildiz: '★★' },
+  ormana_git:       { ikonTur: 'cam',      folyo: 'kiremit', yildiz: '★★' },
+  yagmur_bakim:     { ikonTur: 'yildirim', folyo: 'kiremit', yildiz: '★★' },
+  // ★★★ Efsane / Gamechanger (~%10)
   mulk_takas:       { ikonTur: 'takas',    folyo: 'holo',    yildiz: '★★★' },
   kira_kalkani:     { ikonTur: 'kalkan',   folyo: 'altin',   yildiz: '★★★' },
+  insaat_hibesi:    { ikonTur: 'yildiz',   folyo: 'altin',   yildiz: '★★★' },
+  // 💀 / 👑 Ultra Nadir (%1.5 + %1.5 — Kader Değiştiren!)
+  buyuk_heyelan:    { ikonTur: 'yildirim', folyo: 'kiremit', yildiz: '💀 ★★★' },
+  altin_piyango:    { ikonTur: 'para',     folyo: 'altin',   yildiz: '👑 ★★★' },
 };
 
 function kartMetaAl(kart) {
@@ -64,6 +71,7 @@ function kartMetaAl(kart) {
     kart.tur !== 'orman' &&
     kart.tur !== 'bakim' &&
     kart.tur !== 'kesinti' &&
+    kart.tur !== 'heyelan' &&
     !(kart.tur === 'para' && kart.tutar < 0) &&
     !(kart.tur === 'adim' && kart.adim < 0);
 
@@ -129,6 +137,14 @@ function kartMetaAl(kart) {
     case 'kalkan':
       turEtiket = 'KORUMA';
       rozet = '%50 KİRA İNDİRİMİ';
+      break;
+    case 'hibe':
+      turEtiket = 'EFSANE HİBE';
+      rozet = 'ÜCRETSİZ +1 SEVİYE';
+      break;
+    case 'heyelan':
+      turEtiket = 'FELAKET (%1.5)';
+      rozet = '-1 SEVİYE · -%15 HASAR';
       break;
   }
 

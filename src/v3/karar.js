@@ -4,8 +4,10 @@ import {
   ORMAN_UCRET,
   SEVIYE_ADLARI,
   KIRA_CARPAN,
+  KENAR_KIRA_CARPAN,
   GEZI_KIRA,
   TEKEL_CARPAN,
+  OZEL_BOLGE_CARPAN,
   DEVRALMA_CARPAN,
   paraBicimle,
 } from './oyunMotoru.js';
@@ -26,12 +28,12 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     if (grup.length === 0) return { sahip: false, tamamlayacak: false };
     const sahip = grup.every((id) => {
       const m = motor.mulkGetir(id);
-      return m?.sahip === oyuncuId && !m.ipotekli;
+      return m?.sahip === oyuncuId;
     });
     const tamamlayacak = !sahip && grup.every((id) => {
       if (id === kareId) return true;
       const m = motor.mulkGetir(id);
-      return m?.sahip === oyuncuId && !m.ipotekli;
+      return m?.sahip === oyuncuId;
     });
     return { sahip, tamamlayacak };
   }
@@ -42,16 +44,19 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     const mevcut = motor.mulkGetir(kareId);
     if ((mevcut?.kesintiTur ?? 0) > 0) return 0;
     const festCarpan = motor.festival.kare === kareId ? motor.festival.carpan : 1;
+    const ozelCarpan = motor.ozelBolgeMi?.(kareId) ? OZEL_BOLGE_CARPAN : 1;
     if (k.tur === 'gezi') {
-      const zatenSahip = mevcut?.sahip === oyuncuId && !mevcut?.ipotekli;
+      const zatenSahip = mevcut?.sahip === oyuncuId;
       const adet = Math.min(GEZI_KIRA.length, motor.oyuncuGeziSayisi(oyuncuId) + (zatenSahip ? 0 : 1));
-      return Math.round(GEZI_KIRA[Math.max(0, adet - 1)] * festCarpan);
+      return Math.round(GEZI_KIRA[Math.max(0, adet - 1)] * ozelCarpan * festCarpan);
     }
     if (k.tur === 'mulk') {
       const taban = motor.fiyat(kareId);
-      let kira = taban * KIRA_CARPAN[hedefSeviye];
+      const kenar = Math.min(3, Math.max(0, Math.floor(k.id / 8)));
+      let kira = Math.round(taban * KIRA_CARPAN[hedefSeviye] * KENAR_KIRA_CARPAN[kenar]);
       const { sahip, tamamlayacak } = tekelDurumu(oyuncuId, kareId);
       if (sahip || tamamlayacak) kira *= TEKEL_CARPAN;
+      kira *= ozelCarpan;
       kira *= festCarpan;
       return Math.round(kira);
     }
@@ -85,6 +90,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
     const tekelVar = !gezi && (al ? tekel.tamamlayacak : tekel.sahip);
 
     let tekelNot = '';
+    const ozelMi = motor.ozelBolgeMi?.(kareId);
     if (gezi) {
       const mevcutGezi = motor.oyuncuGeziSayisi?.(oyuncuId) ?? 0;
       tekelNot = mevcutGezi >= 3
@@ -92,6 +98,9 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
         : `★ GEZİ ${mevcutGezi}/4 (4 = ZAFER)`;
     } else if (tekelVar) {
       tekelNot = al ? '★ RENK TEKELİ (×2 KİRA)' : '★ RENK TEKELİ AKTİF (×2 KİRA)';
+    }
+    if (ozelMi) {
+      tekelNot = tekelNot ? `${tekelNot} · ★ ×2 ŞENLİK` : '★ ×2 ŞENLİK BÖLGESİ (×2 KİRA)';
     }
 
     return ui.binaAksiyonGoster({
@@ -142,7 +151,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
 
   function ormanKarari({ kalanTur, mazeretKart }, o) {
     const butonlar = [
-      { metin: 'Çift Zar Dene', deger: 'zar', sinif: 'btn-ana' },
+      { metin: 'Aynı Çift Zar At (3-3, 5-5)', deger: 'zar', sinif: 'btn-ana' },
       { metin: `${paraBicimle(ORMAN_UCRET)} Öde`, deger: 'ode', sinif: 'btn-ikincil', pasif: o.para < ORMAN_UCRET },
     ];
     const bilgiler = [
@@ -159,7 +168,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       baslik: 'Ormanlık Alan',
       altBaslik: `${o.ad} · ${kalanTur} TUR KALDI`,
       renk: '#4f8a3a',
-      aciklama: 'Çift zar atarak, 100K ödeyerek veya Mazeret Kartı kullanarak çıkabilirsin.',
+      aciklama: 'İki zar aynı gelirse (1-1..6-6) ücretsiz çıkıp yürürsün, ya da 100.000 ödeyerek çıkabilirsin.',
       bilgiler,
       butonlar,
     });
@@ -181,7 +190,7 @@ export function kararKur({ motor, ui, OY, KARELER, bina, ses, kareEkranNokta, ad
       baslik: 'İflastan Kurtul',
       altBaslik: `İFLASTAN KURTUL · Eksik: ${paraBicimle(eksik)}`,
       renk: '#d8473c',
-      aciklama: 'Borcunu kapatmak için mülklerini ipotek edebilir veya satabilirsin.',
+      aciklama: 'Borcunu kapatmak için mülklerini %70 değerinden satabilirsin.',
       bilgiler: [
         ['Borç Tutarı', paraBicimle(tutar)],
         ['Eksik Nakit', paraBicimle(eksik), 'eksi'],

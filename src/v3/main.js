@@ -26,6 +26,7 @@ import { karakterMalzemeYukselt, kameraOdakSistemi } from './karakterIsik.js';
 import { sesSistemi } from './sesEfekt.js';
 import { havaiFisekKur } from './havaiFisek.js';
 import { ozelEfektKur } from './ozelEfekt.js';
+import { sansKartResimleriOnYukle } from './sansKartSanat.js';
 
 const $ = i => document.getElementById(i), R = (s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(31), PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -221,6 +222,14 @@ yukleEl.innerHTML = TEK_EKRAN
   : '<span id="ry-txt">3D Rize hazırlanıyor... %0</span><span style="display:inline-block;width:96px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden"><span id="ry-bar" style="display:block;width:4%;height:100%;background:linear-gradient(90deg,#4eb884,#e4be6c);transition:width .15s"></span></span>';
 document.body.append(yukleEl);
 
+// Bina kart ikonlari ve tum sans karti illüstrasyonlarini baslangicta on-yukle (0ms aninda acilis!)
+for (let i = 0; i <= 4; i++) {
+  const im = new Image();
+  im.decoding = 'async';
+  im.src = `/doku/bina_${i}.png`;
+}
+sansKartResimleriOnYukle();
+
 // Cok oyunculu lobi 0.1 saniyede ANINDA acilsin — 3D modeller arka planda inerken arkadaslar odaya girebilsin!
 const uzak = TEK_EKRAN ? null : uzakBaglanti({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` });
 if (uzak) lobiGoster({ baglanti: uzak, OY });
@@ -312,6 +321,7 @@ const hazir = Promise.all([
     varisYak,
     varisKapat,
     adimYak,
+    kareEtiketGuncelle: tahta?.kareEtiketGuncelle ?? null,
     kareHizala,
     piyonNokta,
     kareEkranNokta,
@@ -515,9 +525,9 @@ $('c').addEventListener('pointermove', e => {
       parcalar.push(OY[m.sahip]?.ad);
       if (k.tur === 'mulk') parcalar.push(SEVIYE_AD[m.seviye]);
       else if (k.tur === 'gezi') parcalar.push('Gezi');
-      if (m.ipotekli) parcalar.push('İPOTEKLİ');
       if ((m.kesintiTur ?? 0) > 0) parcalar.push(`⚡ KESİNTİ (${m.kesintiTur} tur)`);
-      if (!m.ipotekli && !((m.kesintiTur ?? 0) > 0)) parcalar.push(`Kira: ${paraBicimle(motor.kiraHesapla(i))}`);
+      else parcalar.push(`Kira: ${paraBicimle(motor.kiraHesapla(i))}`);
+      if (motor.ozelBolgeMi?.(i)) parcalar.push('★ ×2 ŞENLİK');
       if (motor.festival.kare === i) parcalar.push(`×${motor.festival.carpan} FESTİVAL`);
     } else if (k.tur === 'vergi') {
       const vergiTutar = motor?.vergiHesapla?.(motor.aktifOyuncu);
@@ -528,6 +538,7 @@ $('c').addEventListener('pointermove', e => {
       }
     } else if (f) {
       parcalar.push(f);
+      if (motor?.ozelBolgeMi?.(i)) parcalar.push('★ ×2 ŞENLİK');
     }
     ipucu.textContent = parcalar.filter(Boolean).join(' · ');
     ipucu.style.borderColor = cerceveRenk;

@@ -14,7 +14,6 @@ const PI = Math.PI;
 const YAPI_TURLERI = new Set(['mulk', 'gezi']);
 const SERIT_GEO = new THREE.BoxGeometry(1.16, 0.026, 0.095);
 const TEKEL_ALTIN = new THREE.Color('#e6b65c');
-const IPOTEK_RENK = new THREE.Color('#3a464d');
 const KESINTI_RENK = new THREE.Color('#5d8fa8');
 
 // 4 kenarda tum seviyeleri (0..4) ve 4 oyuncu rengini gosteren vitrin dagilimi
@@ -89,7 +88,6 @@ export function binaSistemi({ masa, glb, M, OY }) {
   const seritler = new Map();
   const animler = new Map();
   const tekelKareler = new Set();
-  const ipotekKareler = new Set();
   const kesintiKareler = new Set();
   const geciciRenk = new THREE.Color();
   let tekelZaman = 0;
@@ -110,16 +108,8 @@ export function binaSistemi({ masa, glb, M, OY }) {
     serit.material.emissiveIntensity = 0.45 + 0.30 * dalga;
   }
 
-  function seritIpotekAyarla(serit) {
-    serit.material.color.copy(IPOTEK_RENK);
-    serit.material.emissive.copy(IPOTEK_RENK);
-    serit.material.emissiveIntensity = 0.04;
-  }
-
   function seritKesintiAyarla(serit, dalga) {
-    const taban = ipotekKareler.has(serit.userData.kareId)
-      ? IPOTEK_RENK
-      : (OY[serit.userData.sahip]?.c ?? '#ffffff');
+    const taban = OY[serit.userData.sahip]?.c ?? '#ffffff';
     geciciRenk.set(taban).lerp(KESINTI_RENK, 0.55 + 0.35 * dalga);
     serit.material.color.copy(geciciRenk);
     serit.material.emissive.copy(KESINTI_RENK);
@@ -129,8 +119,6 @@ export function binaSistemi({ masa, glb, M, OY }) {
   function seritDurumUygula(id, serit, dalga) {
     if (kesintiKareler.has(id)) {
       seritKesintiAyarla(serit, dalga);
-    } else if (ipotekKareler.has(id)) {
-      seritIpotekAyarla(serit);
     } else if (tekelKareler.has(id)) {
       seritTekelAyarla(serit, dalga);
     } else {
@@ -176,15 +164,8 @@ export function binaSistemi({ masa, glb, M, OY }) {
     }
   }
 
-  function durumIsaretGuncelle(ipotekSet, kesintiSet) {
-    ipotekKareler.clear();
+  function durumIsaretGuncelle(kesintiSet) {
     kesintiKareler.clear();
-    if (ipotekSet && typeof ipotekSet[Symbol.iterator] === 'function') {
-      for (const rawId of ipotekSet) {
-        const id = Number(rawId);
-        if (Number.isInteger(id)) ipotekKareler.add(id);
-      }
-    }
     if (kesintiSet && typeof kesintiSet[Symbol.iterator] === 'function') {
       for (const rawId of kesintiSet) {
         const id = Number(rawId);
@@ -433,7 +414,6 @@ export function binaSistemi({ masa, glb, M, OY }) {
     for (const id of new Set([...gruplar.keys(), ...seritler.keys()])) sil(id);
     for (const id of Object.keys(durum)) delete durum[id];
     tekelKareler.clear();
-    ipotekKareler.clear();
     kesintiKareler.clear();
     festivalAyarla(-1);
   }
@@ -674,7 +654,7 @@ export function binaSistemi({ masa, glb, M, OY }) {
         seritKesintiAyarla(serit, kesintiDalga);
       }
       for (const id of tekelKareler) {
-        if (kesintiKareler.has(id) || ipotekKareler.has(id)) continue;
+        if (kesintiKareler.has(id)) continue;
         const serit = seritler.get(id);
         if (!serit) continue;
         nabizAktif = true;

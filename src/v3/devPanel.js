@@ -247,10 +247,6 @@ export function devPanelKur({
         ses?.sans?.(true);
         kirTetikle?.(6);
       }],
-      ['🔒 İpotek', () => {
-        bina?.durumIsaretGuncelle?.(new Set([hedefKare]), new Set());
-        kirTetikle?.(6);
-      }],
     ];
     for (const [etiket, fn] of ekstraBina) {
       const btn = el('button', 'dev-btn', etiket);
@@ -280,14 +276,14 @@ export function devPanelKur({
         ui()?.borcAksiyonGoster?.({
           baslik: 'İflastan Kurtul',
           altBaslik: 'TEST · Eksik: 240.000',
-          aciklama: 'Mülk ipotek et veya sat.',
+          aciklama: 'Mülklerini %70 değerinden satabilirsin.',
           bilgiler: [
             ['Borç Tutarı', '450.000'],
             ['Eksik Nakit', '240.000', 'eksi'],
           ],
           mulkler: [
-            { kareId: 3, ad: 'Güneysu', renk: '#4f8f5b', ipotekli: false, ipotekDeger: 150, satDeger: 210 },
-            { kareId: 5, ad: 'Çayeli', renk: '#c9883a', ipotekli: false, ipotekDeger: 180, satDeger: 252 },
+            { kareId: 3, ad: 'Güneysu', renk: '#4f8f5b', satDeger: 210 },
+            { kareId: 5, ad: 'Çayeli', renk: '#c9883a', satDeger: 252 },
           ],
         });
       }],
