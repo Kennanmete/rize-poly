@@ -207,6 +207,23 @@ const ozelEfekt = ozelEfektKur({ masa, scene, camera, zarFx });
 const zarDugme = $('zar'), zarKose = V(0,0,0);
 const TEK_EKRAN = new URLSearchParams(location.search).get('tek') === '1';
 if (!TEK_EKRAN) zarDugme.disabled = true;
+// 3D sahne hazir olana kadar siyah ekranda bos "ZAR AT" dugmesi gorunmesin!
+zarDugme.style.visibility = 'hidden';
+
+// Canli yukleme cubugu (lobi modunda altta ince zarif serit, tek ekranda ortada kart)
+const yukleEl = document.createElement('div');
+yukleEl.id = 'rize-yukle';
+yukleEl.style.cssText = TEK_EKRAN
+  ? 'position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#0d252e 0%,#050c10 100%);color:#f3e5c2;font:600 15px/1.4 system-ui,sans-serif;transition:opacity .35s ease;'
+  : 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:rgba(7,16,22,.9);border:1px solid rgba(216,174,92,.45);color:#e9dfc8;font:600 12px/1 system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.6);transition:opacity .35s ease;pointer-events:none;';
+yukleEl.innerHTML = TEK_EKRAN
+  ? '<div style="font:700 22px Georgia,serif;letter-spacing:.12em;color:#f6df9e">RİZEPOLY</div><div id="ry-txt">3D Rize dünyası yükleniyor... %0</div><div style="width:240px;height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden"><div id="ry-bar" style="width:4%;height:100%;background:linear-gradient(90deg,#4eb884,#e4be6c);transition:width .15s"></div></div>'
+  : '<span id="ry-txt">3D Rize hazırlanıyor... %0</span><span style="display:inline-block;width:96px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden"><span id="ry-bar" style="display:block;width:4%;height:100%;background:linear-gradient(90deg,#4eb884,#e4be6c);transition:width .15s"></span></span>';
+document.body.append(yukleEl);
+
+// Cok oyunculu lobi 0.1 saniyede ANINDA acilsin — 3D modeller arka planda inerken arkadaslar odaya girebilsin!
+const uzak = TEK_EKRAN ? null : uzakBaglanti({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` });
+if (uzak) lobiGoster({ baglanti: uzak, OY });
 function zarDugmeKonumla() {
   if (zarDugme.disabled || basilan !== null) return;
   let sol = Infinity, sag = -Infinity, alt = -Infinity;
@@ -226,8 +243,33 @@ function zarDugmeKonumla() {
 }
 const zarTablo = zarTabloSistemi({ masa, zar });
 
-// ---------- Modeller, 32 karelik tahta ve arka plan dunyasi ----------
-const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new GLTFLoader().loadAsync('/models/tahta.glb'), new GLTFLoader().loadAsync('/models/tahta2.glb'), new GLTFLoader().loadAsync('/models/sade.glb'), new GLTFLoader().loadAsync('/models/koy.glb'), new GLTFLoader().loadAsync('/models/cevre.glb'), new GLTFLoader().loadAsync('/models/zengin.glb'), new GLTFLoader().loadAsync('/models/tahta_bina.glb'), new GLTFLoader().loadAsync('/models/tahta_kose.glb'), document.fonts.load('24px "Jersey 10"', 'ÇğışÖÜİçğıöü')]).then(async ([a, b, c2, c3, c4, c5, zg, tb, tk]) => {
+// ---------- Modeller, 32 karelik tahta ve arka plan dunyasi (canli yuzdeli yukleme!) ----------
+const MODEL_YOLLARI = [
+  '/models/sokak.glb', '/models/tahta.glb', '/models/tahta2.glb', '/models/sade.glb',
+  '/models/koy.glb', '/models/cevre.glb', '/models/zengin.glb', '/models/tahta_bina.glb', '/models/tahta_kose.glb',
+];
+const modelYuk = new Array(MODEL_YOLLARI.length).fill(0);
+const modelTop = [645e3, 240e3, 1004e3, 56e3, 549e3, 927e3, 29084e3, 1324e3, 2743e3];
+const yukleGuncelle = () => {
+  const inen = modelYuk.reduce((a, b) => a + b, 0);
+  const top = modelTop.reduce((a, b) => a + b, 0);
+  const yuzde = Math.min(99, Math.round((inen / Math.max(1, top)) * 100));
+  const txt = document.getElementById('ry-txt');
+  const bar = document.getElementById('ry-bar');
+  if (txt) txt.textContent = TEK_EKRAN ? `3D Rize dünyası yükleniyor... %${yuzde}` : `3D Rize hazırlanıyor... %${yuzde}`;
+  if (bar) bar.style.width = `${Math.max(4, yuzde)}%`;
+};
+const glbYukle = (yol, idx) => new GLTFLoader().loadAsync(yol, (ev) => {
+  if (ev.total > 0) modelTop[idx] = Math.max(ev.total, ev.loaded);
+  else if (ev.loaded > modelTop[idx]) modelTop[idx] = ev.loaded;
+  modelYuk[idx] = ev.loaded;
+  yukleGuncelle();
+}).then((g) => { modelYuk[idx] = modelTop[idx]; yukleGuncelle(); return g; });
+
+const hazir = Promise.all([
+  ...MODEL_YOLLARI.map((yol, i) => glbYukle(yol, i)),
+  document.fonts.load('24px "Jersey 10"', 'ÇğışÖÜİçğıöü').catch(() => {}),
+]).then(async ([a, b, c2, c3, c4, c5, zg, tb, tk]) => {
   const tahta = await tahtaKur({ masa, M, plane, ekle });
   kareMat = tahta?.kareMat ?? [];
   secimVurgu = tahta?.secimVurgu ?? (() => {});
@@ -259,7 +301,6 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
       y: (-v.y * 0.5 + 0.5) * innerHeight,
     };
   };
-  const uzak = TEK_EKRAN ? null : uzakBaglanti({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` });
   akis = oyunAkisiKur({
     uzak,
     OY,
@@ -282,8 +323,7 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
     havaiFisek,
     ozelEfekt,
   });
-  if (uzak) lobiGoster({ baglanti: uzak, OY });
-  else akis.yeniOyun();
+  if (!uzak) akis.yeniOyun();
   const teaserAc = () => teaserBaslat({
     P,
     bina,
@@ -309,6 +349,9 @@ const hazir = Promise.all([new GLTFLoader().loadAsync('/models/sokak.glb'), new 
   { const f = deniz.onBeforeRender; deniz.onBeforeRender = (...q) => { if (document.getElementById('lobi') || (ciz.no & 3) !== 1) return; f.apply(deniz, q); }; }
   for (const [m, g] of kova) { const e = new THREE.Mesh(mergeGeometries(g), m); e.castShadow = m !== M.ampul && m !== M.bardakcam; e.receiveShadow = true; scene.add(e); }
   dokuYumusat(); hava('gece');
+  zarDugme.style.visibility = '';
+  yukleEl.style.opacity = '0';
+  setTimeout(() => yukleEl.remove(), 380);
 });
 
 // ---------- Hava ----------

@@ -1,13 +1,28 @@
 // İnternete açık sunucu: /ws yolunda oda mesajları, diğer yollarda dist/
 
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { odaYoneticisi } from './oda.js';
+
+const SIKISIR = new Set(['.glb', '.gltf', '.js', '.css', '.html', '.json', '.svg', '.wasm']);
+const gzipAsync = promisify(gzip);
+const gzOnbellek = new Map(); // tam -> { etag, soz: Promise<Buffer> }
+
+function gzipGetir(tam, etag) {
+  const kayit = gzOnbellek.get(tam);
+  if (kayit?.etag === etag) return kayit.soz;
+  const soz = readFile(tam).then((veri) => gzipAsync(veri, { level: 5 }));
+  soz.catch(() => { if (gzOnbellek.get(tam)?.soz === soz) gzOnbellek.delete(tam); });
+  gzOnbellek.set(tam, { etag, soz });
+  return soz;
+}
 
 const EN_FAZLA_BAYT = 4096;
 const EN_FAZLA_MESAJ = 50; // bir saniyede
@@ -70,12 +85,26 @@ async function dosyaSun(kok, istek, yanit) {
     'cache-control': tam.startsWith(join(kok, 'assets') + sep) ? 'public, max-age=31536000, immutable' : 'no-cache',
   };
   if (degismemis(istek.headers['if-none-match'], onbellek.etag)) return yanit.writeHead(304, onbellek).end();
-  yanit.writeHead(200, {
+  const uzanti = extname(tam).toLowerCase();
+  const gzipOlsun = istek.method === 'GET'
+    && bilgi.size > 1024
+    && SIKISIR.has(uzanti)
+    && /\bgzip\b/i.test(istek.headers['accept-encoding'] ?? '');
+  const basliklar = {
     ...onbellek,
-    'content-type': TURLER[extname(tam).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': bilgi.size,
+    'content-type': TURLER[uzanti] ?? 'application/octet-stream',
     'x-content-type-options': 'nosniff',
-  });
+  };
+  if (gzipOlsun) {
+    const gz = await gzipGetir(tam, onbellek.etag);
+    basliklar['content-encoding'] = 'gzip';
+    basliklar['content-length'] = gz.length;
+    basliklar.vary = 'Accept-Encoding';
+    yanit.writeHead(200, basliklar);
+    return yanit.end(gz);
+  }
+  basliklar['content-length'] = bilgi.size;
+  yanit.writeHead(200, basliklar);
   if (istek.method === 'HEAD') return yanit.end();
   pipeline(createReadStream(tam), yanit, () => {}); // hata iki akışı da kapatır
 }

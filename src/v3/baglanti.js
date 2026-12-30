@@ -84,6 +84,7 @@ export function uzakBaglanti({ url }) {
   let sirada = [];            // ilk bağlantı açılmadan gönderilenler
   let ilk = true;             // soket henüz hiç açılmadı ya da kapanmadı
   let dinleyici = null;
+  let bekleyenOlaylar = [];   // 3D sahne yuklenirken erken gelen oyun olaylari (sifir kayip!)
   let oda = null;             // sunucudan gelen son 'oda' mesajı
   let komutBekliyor = false;  // yollanan komutun cevabı henüz gelmedi
   let geriKod = null;         // cevabı beklenen 'geri' isteğinin oda kodu
@@ -143,7 +144,8 @@ export function uzakBaglanti({ url }) {
       for (const cb of odaDinleyiciler) cb(mesaj);
     } else if (mesaj.t === 'olaylar') {
       komutBekliyor = false;
-      dinleyici?.(mesaj);
+      if (dinleyici) dinleyici(mesaj);
+      else bekleyenOlaylar.push(mesaj);
     } else if (mesaj.t === 'sure') {
       for (const cb of sureDinleyiciler) cb(mesaj);
     } else if (mesaj.t === 'hata') {
@@ -213,8 +215,17 @@ export function uzakBaglanti({ url }) {
       const anahtar = kaliciDepo.al(kalici(kod));
       return Boolean(anahtar) && geri({ kod, anahtar });
     },
-    dinle(cb) { dinleyici = cb; },
-    odaDinle(cb) { odaDinleyiciler.push(cb); },
+    dinle(cb) {
+      dinleyici = cb;
+      if (cb && bekleyenOlaylar.length) {
+        const kuyruk = bekleyenOlaylar.splice(0);
+        for (const m of kuyruk) cb(m);
+      }
+    },
+    odaDinle(cb) {
+      odaDinleyiciler.push(cb);
+      if (oda) cb(oda);
+    },
     sureDinle(cb) { sureDinleyiciler.push(cb); },
     hataDinle(cb) { hataDinleyiciler.push(cb); },
     kopmaDinle(cb) {
