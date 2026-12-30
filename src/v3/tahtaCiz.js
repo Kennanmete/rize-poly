@@ -803,81 +803,37 @@ function drawSideBottomBand(g, veri, durum = null) {
   const sahipRenk = durum?.sahipRenk || ribbonColor;
   const toplamCarpan = (ozelBolge ? 2 : 1) * festCarpan;
 
-  if (!sahipli) {
-    // Business Tour stili: Sahipsiz karede alt serit tamamen temiz kalir (x2 suslemesi yerde 3D bayrak/flama!)
-    const cleanGrad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
-    cleanGrad.addColorStop(0, '#e0d9c7');
-    cleanGrad.addColorStop(1, '#d2cab6');
-    g.fillStyle = cleanGrad;
-    g.fillRect(PAD, PRICE_Y, IW, botH);
-    return;
-  }
-
-  // Sahipli kare: sahibinin rengiyle vurgulu alt serit + CANLI GUNCEL KIRA!
-  const festivalVar = festCarpan > 1;
-  const ozelVar = ozelBolge && !festivalVar;
-  const grad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
-  if (kesinti) {
-    grad.addColorStop(0, '#3a4a54');
-    grad.addColorStop(1, '#26323a');
-  } else if (festivalVar) {
-    // Cay Festivali: yuksek kontrastli koyu bordo-kirmizi + altin cerceve (x2 / x4 aninda belli olur!)
-    grad.addColorStop(0, '#8b1e16');
-    grad.addColorStop(0.55, '#69120e');
-    grad.addColorStop(1, '#470a08');
-  } else if (ozelVar) {
-    // Ozel x2 Senlik Bolgesi (sahipli): yuksek kontrastli koyu zumrut + altin vurgu
-    grad.addColorStop(0, '#165a44');
-    grad.addColorStop(0.55, '#0f3f30');
-    grad.addColorStop(1, '#092a20');
-  } else {
-    grad.addColorStop(0, mixHex(sahipRenk, '#f2ecdc', 0.72));
-    grad.addColorStop(1, mixHex(sahipRenk, '#dfd5be', 0.62));
-  }
-  g.fillStyle = grad;
+  // Business Tour stili: Her karede ayni temiz, aydinlik krem alt serit — sifir arka plan rengi karmasasi!
+  const cleanGrad = g.createLinearGradient(0, PRICE_Y, 0, H - PAD);
+  cleanGrad.addColorStop(0, '#ebe4d2');
+  cleanGrad.addColorStop(0.85, '#e5ddc9');
+  cleanGrad.addColorStop(1, '#d8cfb8');
+  g.fillStyle = cleanGrad;
   g.fillRect(PAD, PRICE_Y, IW, botH);
 
-  // Ustte sahip rengi seridi (festival/ozel bolgede altin cizgili)
-  g.fillStyle = kesinti ? '#5d8fa8' : (toplamCarpan > 1 ? '#f0c451' : sahipRenk);
-  g.fillRect(PAD, PRICE_Y, IW, toplamCarpan > 1 ? 14 : 16);
-  if (toplamCarpan > 1 && !kesinti) {
-    // Ic altin cerceve ile ekstra kontrast
-    g.strokeStyle = 'rgba(255, 222, 128, 0.85)';
-    g.lineWidth = 7;
-    g.strokeRect(PAD + 7, PRICE_Y + 7, IW - 14, botH - 14);
-  } else {
-    g.fillStyle = 'rgba(18, 24, 28, 0.25)';
-    g.fillRect(PAD, PRICE_Y + 16, IW, 4);
-  }
-
-  if (kesinti) {
-    drawCenteredText(g, ['⚡ KESİNTİ'], W / 2, priceCy + 8, 76, 900, '#d5ecfa');
+  if (!sahipli) {
+    // Sahipsiz karede fiyat yazmaz (3D x2 bayrak/flama suslemesi zaten arsa ustunde)
     return;
   }
 
-  const kiraMetin = formatRent(durum.kira);
-  if (toplamCarpan > 1) {
-    // Ustte parlak altin carpan etiketi, altta cok net yuksek kontrastli beyaz-altin kira!
-    const rozetMetin = festivalVar
-      ? `★ ×${toplamCarpan} FESTİVAL`
-      : '★ ×2 ŞENLİK';
-    drawCenteredText(g, [rozetMetin], W / 2, PRICE_Y + 58, 44, 900, '#ffe182');
-    const pSize = fitFontSize(g, [kiraMetin], maxTextW - 24, 124, 68, 900);
-    g.save();
-    g.font = `900 ${pSize}px ${FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineWidth = 10;
-    g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(15, 6, 4, 0.85)';
-    g.strokeText(kiraMetin, W / 2, PRICE_Y + 160);
-    g.fillStyle = '#fff9e6';
-    g.fillText(kiraMetin, W / 2, PRICE_Y + 160);
-    g.restore();
-  } else {
-    const pSize = fitFontSize(g, [kiraMetin], maxTextW, 124, 68, 900);
-    drawCenteredText(g, [kiraMetin], W / 2, priceCy + 8, pSize, 900, '#141c20');
+  if (kesinti) {
+    const kSize = fitFontSize(g, ['⚡ 0'], W - 50, 148, 84, 900);
+    drawCenteredText(g, ['⚡ 0'], W / 2, priceCy, kSize, 900, '#235a78');
+    return;
   }
+
+  // Sahipli kare: Business Tour gibi TEK SATIR, KOCAMAN ve jilet gibi okunakli canli kira!
+  // Normal: koyu murekkep | Ozel x2 Senlik: canli koyu turuncu | Cay Festivali (x2..x5): canli bordo-kirmizi!
+  const festivalVar = festCarpan > 1;
+  const yaziRenk = festivalVar
+    ? '#b51a14'
+    : ozelBolge
+      ? '#c24908'
+      : '#121a1e';
+
+  const kiraMetin = formatRent(durum.kira);
+  const pSize = fitFontSize(g, [kiraMetin], W - 48, 168, 84, 900);
+  drawCenteredText(g, [kiraMetin], W / 2, priceCy + 4, pSize, 900, yaziRenk);
 }
 
 // ---------- 4 Kose Karesi (1024 x 1024, -PI/4 Oyuncuya Tam Yatay) ----------
