@@ -421,14 +421,17 @@ export function oynaticiKur({
           zarTablo.kapat();
           await new Promise((coz) => { at = { coz }; });
           zarTablo.goster(e.d1, e.d2, renk);
+          const zarToplam = e.d1 + e.d2;
 
           // Ormandan çıkamadı
           if (e.ormanModu && !olaylar.some((x) => (x.tip === 'cikis' || x.tip === 'iflas') && x.oyuncuId === e.oyuncuId)) {
             o.ormanTur = durum.oyuncular[e.oyuncuId].ormanTur;
             tazele();
-            yerYaz(`${o.ad} aynı çift atamadı (${e.d1}-${e.d2}) · ${o.ormanTur} tur kaldı`);
-            await bekle(520);
+            yerYaz(`${o.ad} aynı çift atamadı (${e.d1} + ${e.d2} = ${zarToplam}) · ${o.ormanTur} tur kaldı`);
+            await bekle(850);
             zarTablo.kapat();
+          } else {
+            yerYaz(`${o.ad} ${zarToplam} attı! (${e.d1} + ${e.d2}${e.cift ? ' · ÇİFT!' : ''})`);
           }
           break;
         }
@@ -442,7 +445,7 @@ export function oynaticiKur({
           inen = e.oyuncuId;
           const odul = odulAl(olaylar, i, e.oyuncuId);
           await adimYurut(e.oyuncuId, e.adim, {
-            baslangicBekle: zar ? 0.48 : 0,
+            baslangicBekle: zar ? 0.95 : 0,
             geriSay: Boolean(zar),
             gecisOdulu: odul?.sebep === 'gecis' ? odul.tutar : 0,
           });
