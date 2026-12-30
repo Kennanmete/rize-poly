@@ -70,18 +70,14 @@ const HD_AYAR = {
     },
   },
   jokman: {
+    unifiedHd: true,
+    idleAction: 'konus',
     poseCanvasW: 296,
     timeOffset: 6.2,
-    neckRows: [[80, 61, 102, 61, 82], [86, 56, 109, 56, 86], [92, 49, 115, 49, 92]],
-    faceCfg: {
-      w: 640, h: 835, fw: 53.0, fhScale: 1.04, xOff: -1.4, yOff: 30.2, zOff: 6.6,
-      dxL: 204, dxR: 426, eyeRx: 64,
-      topY: 412, botY: 446, skinOff: 10,
-      hairEndY: 280, browY: 370, browRy: 30,
-      mouthX: 318, mouthY: 662, mouthRx: 88,
-      jawStart: 818, jawEnd: 715,
-      pixelW: 52.0,
-      color: 0xdec4a6,
+    unifiedFace: {
+      dxL: 73.5, dxR: 93.5, eyeRx: 6.2,
+      topY: 44.5, botY: 48.0, skinOff: 1.8,
+      mouthX: 83.2, mouthY: 67.2, mouthRx: 7.4,
     },
   },
 };
@@ -153,14 +149,21 @@ const P = OY.map((o, i) => {
   g?.translate(0, bh / 2 - .2, 0);
   const rim = { value: V(0, 0, 0) }, yan = { value: 0 }, tx = { value: kotoMu ? 1 / (144 * 6) : 1 / 432 };
   const basDoku = cizim;
+  const unifiedHd = !!HD_AYAR[o.s]?.unifiedHd;
   // Keep the baked light and original palette on the rigged character.
   const m = hd ? new THREE.MeshBasicMaterial({
     map: TL.load(hdDoku[`./${o.s}/piyon.png`], tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.magFilter = THREE.NearestFilter;
+      if (unifiedHd) {
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.anisotropy = 4;
+      } else {
+        tex.magFilter = THREE.NearestFilter;
+      }
       tex.needsUpdate = true;
     }),
-    side: THREE.DoubleSide, alphaTest: .45, toneMapped: false,
+    side: THREE.DoubleSide, alphaTest: unifiedHd ? .35 : .45, toneMapped: false,
   }) : new THREE.MeshStandardMaterial({
     map: basDoku.map,
     normalMap: basDoku.nm,
@@ -173,8 +176,8 @@ const P = OY.map((o, i) => {
     emissiveIntensity: kotoMu ? .14 : .1,
   });
   const { uAktif } = hd ? { uAktif: { value: 0 } } : karakterMalzemeYukselt(m, { rim, yan, tx, uRain });
-  const face = hd && hdDoku[`./${o.s}/yuz.png`] ? TL.load(hdDoku[`./${o.s}/yuz.png`]) : null;
-  const drawnFace = hd && hdDoku[`./${o.s}/yuz_cizim.png`] ? TL.load(hdDoku[`./${o.s}/yuz_cizim.png`]) : null;
+  const face = !unifiedHd && hd && hdDoku[`./${o.s}/yuz.png`] ? TL.load(hdDoku[`./${o.s}/yuz.png`]) : null;
+  const drawnFace = !unifiedHd && hd && hdDoku[`./${o.s}/yuz_cizim.png`] ? TL.load(hdDoku[`./${o.s}/yuz_cizim.png`]) : null;
   for (const ft of [face, drawnFace]) {
     if (!ft) continue;
     ft.colorSpace = THREE.SRGBColorSpace;
@@ -184,7 +187,7 @@ const P = OY.map((o, i) => {
   }
   const poseGroups = {};
   const overlayTextures = {};
-  if (hd) {
+  if (hd && !unifiedHd) {
     const pozRe = new RegExp(`^\\.\\/${o.s}\\/poz_([a-z]+)_\\d+\\.png$`);
     const ovRe = new RegExp(`^\\.\\/${o.s}\\/on_([a-z]+)\\.png$`);
     for (const k of Object.keys(hdDoku).sort()) {
