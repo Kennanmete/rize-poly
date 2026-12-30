@@ -3,9 +3,9 @@ import * as THREE from 'three';
 const PI = Math.PI;
 const TAU = PI * 2;
 
-// Zamanlama sabitleri (saniye)
-const OLUS_SURE = 0.18;
-const COZUL_SURE = 0.22;
+// Zamanlama sabitleri (saniye) — orijinal yumusak piksel-blok gelis/cozulme suresi
+const OLUS_SURE = 0.58;
+const COZUL_SURE = 0.48;
 const PARCA_SAYI = 40;
 
 // 3D tablet boyutlari ve dinamik doku cozunurlugu
